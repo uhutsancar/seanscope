@@ -1,0 +1,78 @@
+.scroller {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-xs);
+}
+
+.table thead th {
+  position: sticky;
+  top: 0;
+  height: var(--row-height);
+  padding: 0 var(--space-3);
+  border-bottom: 1px solid var(--color-line);
+  background: var(--color-surface);
+  color: var(--color-text-faint);
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.table thead th.numeric {
+  text-align: right;
+}
+
+.table td,
+.table tbody th {
+  height: var(--row-height);
+  padding: 0 var(--space-3);
+  border-bottom: 1px solid var(--color-grid);
+  color: var(--color-text);
+  font-weight: 400;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.table td.numeric {
+  font-family: var(--font-data);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.table tbody tr:hover {
+  background: var(--color-row-hover);
+}
+
+.table tbody th.symbol {
+  font-weight: 650;
+}
+
+.pnl[data-direction='rise'] {
+  color: var(--color-rise);
+}
+
+.pnl[data-direction='fall'] {
+  color: var(--color-fall);
+}
+
+[data-status='rejected'],
+[data-status='expired'],
+[data-status='canceled'] {
+  color: var(--color-text-muted);
+}
+
+.cancel {
+  min-height: var(--control-height-dense);
+}
+
+@media (pointer: coarse) {
+  .cancel {
+    min-height: var(--control-height);
+  }
+}

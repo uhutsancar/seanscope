@@ -1,0 +1,6 @@
+{
+  "data": [
+    { "sembol": "THYAO", "fiyat": 314, "oncekiKapanis": 309.75, "degisimYuzde": 1.37, "paraBirimi": "TRY" },
+    { "sembol": "GARAN", "fiyat": 138.1, "oncekiKapanis": 140.1, "degisimYuzde": -1.43, "paraBirimi": "TRY" }
+  ]
+}

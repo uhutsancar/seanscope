@@ -1,0 +1,17 @@
+.env
+.env.*
+!.env.example
+*.local.json
+secrets*
+.git
+.vs
+.idea
+**/bin
+**/obj
+**/node_modules
+**/dist
+**/playwright-report
+**/test-results
+tests
+docs
+infra

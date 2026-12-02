@@ -1,0 +1,137 @@
+name: market-terminal-messaging
+
+services:
+  kafka:
+    image: apache/kafka:4.4.0
+    container_name: market-terminal-kafka
+    hostname: market-terminal-kafka
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${KAFKA_HOST_PORT:-29092}:19092"
+    environment:
+      CLUSTER_ID: mT7qN2xVQ8aKj4Lw9pZr3A
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: INTERNAL://:9092,EXTERNAL://:19092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://market-terminal-kafka:9092,EXTERNAL://127.0.0.1:${KAFKA_HOST_PORT:-29092}
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@market-terminal-kafka:9093
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_SHARE_COORDINATOR_STATE_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_SHARE_COORDINATOR_STATE_TOPIC_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    networks:
+      - market-terminal-net
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 20s
+
+  kafka-init:
+    image: apache/kafka:4.4.0
+    container_name: market-terminal-kafka-init
+    restart: "no"
+    depends_on:
+      kafka:
+        condition: service_healthy
+    networks:
+      - market-terminal-net
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        set -euo pipefail
+        create() {
+          /opt/kafka/bin/kafka-topics.sh --bootstrap-server market-terminal-kafka:9092 \
+            --create --if-not-exists --topic "$$1" --partitions "$$2" --replication-factor 1 \
+            --config retention.ms="$$3"
+        }
+        create market.snapshots.v1 6 86400000
+        create market.trades.v1 12 86400000
+        create market.quotes.v1 12 21600000
+        create market.bars.v1 12 604800000
+        create paper.orders.v1 6 604800000
+        create alerts.triggered.v1 6 604800000
+        create ops.commands.v1 3 86400000
+        create dlq.v1 3 1209600000
+        echo "topics ready"
+
+  redis:
+    image: redis:8.12.0-alpine
+    container_name: market-terminal-redis
+    hostname: market-terminal-redis
+    restart: unless-stopped
+    command:
+      - redis-server
+      - --save
+      - ""
+      - --appendonly
+      - "no"
+      - --maxmemory
+      - 512mb
+      - --maxmemory-policy
+      - allkeys-lru
+    ports:
+      - "127.0.0.1:${REDIS_HOST_PORT:-16379}:6379"
+    networks:
+      - market-terminal-net
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli PING | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Optional browser UIs: docker compose ... --profile tools up -d
+  kafka-ui:
+    profiles: ["tools"]
+    image: kafbat/kafka-ui:v1.5.0
+    container_name: market-terminal-kafka-ui
+    restart: unless-stopped
+    depends_on:
+      kafka:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${KAFKA_UI_HOST_PORT:-18081}:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: market-terminal
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: market-terminal-kafka:9092
+      KAFKA_CLUSTERS_0_READONLY: "true"
+      DYNAMIC_CONFIG_ENABLED: "false"
+    networks:
+      - market-terminal-net
+
+  redisinsight:
+    profiles: ["tools"]
+    image: redis/redisinsight:3.8.0
+    container_name: market-terminal-redisinsight
+    restart: unless-stopped
+    depends_on:
+      redis:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${REDIS_UI_HOST_PORT:-15540}:5540"
+    environment:
+      RI_REDIS_HOST: market-terminal-redis
+      RI_REDIS_PORT: "6379"
+      RI_REDIS_ALIAS: market-terminal
+      RI_ACCEPT_TERMS_AND_CONDITIONS: "true"
+    networks:
+      - market-terminal-net
+
+networks:
+  market-terminal-net:
+    name: market-terminal-net
+    external: false
+
+volumes:
+  kafka-data:
+    name: market-terminal-kafka-data

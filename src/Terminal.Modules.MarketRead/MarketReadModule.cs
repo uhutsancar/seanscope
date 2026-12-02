@@ -1,0 +1,69 @@
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
+using Terminal.Contracts.Market;
+using Terminal.Modules.MarketRead.Live;
+using Terminal.Hosting;
+using Terminal.Modules.MarketRead.MarketData;
+using Terminal.Modules.MarketRead.Providers;
+
+namespace Terminal.Modules.MarketRead;
+
+public static class MarketReadModule
+{
+    private const long MaxHubMessageBytes = 32 * 1024;
+
+    public static IServiceCollection AddMarketReadModule(this IServiceCollection services)
+    {
+        services.AddDbContext<MarketReadDb>((provider, options) => options
+            .UseNpgsql(provider.GetRequiredService<NpgsqlDataSource>(), MarketReadDb.ConfigureNpgsql)
+            .UseSnakeCaseNamingConvention());
+        services.AddMarketMode();
+        services.AddSingleton<MarketFeeds>();
+        services.AddSingleton<OpsCommandPublisher>();
+        services.AddScoped<IInstrumentCatalog, InstrumentCatalog>();
+        services.AddSingleton<InstrumentDirectory>();
+        services.AddSingleton<ITickSizeSource, TickSizeSource>();
+        services.AddSingleton<ILatestQuoteSource, LatestQuoteSource>();
+        services.AddSingleton<BarPageGate>();
+        services.AddSingleton<MarketReadMetrics>();
+        services.AddSingleton<LiveSubscriptions>();
+        services.AddSingleton<FeedStatusMonitor>();
+        services.AddHostedService(provider => provider.GetRequiredService<FeedStatusMonitor>());
+        services.AddHostedService<MarketFanout>();
+        services.AddHostedService<UsDemandPublisher>();
+        services.AddSignalR(options => options.MaximumReceiveMessageSize = MaxHubMessageBytes).AddMessagePackProtocol();
+        return services;
+    }
+
+    public static IEndpointRouteBuilder MapMarketReadEndpoints(this IEndpointRouteBuilder endpoints)
+    {
+        InstrumentEndpoints.Map(endpoints);
+        QuoteEndpoints.Map(endpoints);
+        BarEndpoints.Map(endpoints);
+        TickSizeEndpoints.Map(endpoints);
+        ProviderStatusEndpoints.Map(endpoints);
+        ProviderCommandEndpoints.Map(endpoints);
+        endpoints.MapHub<MarketHub>("/hubs/market").RequireAuthorization();
+        return endpoints;
+    }
+
+    public const string ProviderActionRateLimitPolicy = ProviderCommandEndpoints.RateLimitPolicy;
+
+    public static Task<BudgetChange?> SetBudgetLimitAsync(IServiceProvider services, string provider, int limit, CancellationToken cancellationToken) =>
+        ProviderAdmin.SetBudgetLimitAsync(services, provider, limit, cancellationToken);
+
+    public static Task<bool> ResetProviderStateAsync(IServiceProvider services, string provider, CancellationToken cancellationToken) =>
+        ProviderAdmin.ResetStateAsync(services, provider, cancellationToken);
+
+    public static async Task<int> SeedAsync(IServiceProvider services, CancellationToken cancellationToken)
+    {
+        await using var scope = services.CreateAsyncScope();
+        return await CatalogSeed.SeedAsync(
+            scope.ServiceProvider.GetRequiredService<MarketReadDb>(),
+            scope.ServiceProvider.GetRequiredService<TimeProvider>(),
+            cancellationToken);
+    }
+}

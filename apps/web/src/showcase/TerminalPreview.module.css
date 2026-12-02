@@ -1,0 +1,285 @@
+.preview {
+  margin: 0;
+}
+
+.window {
+  overflow: hidden;
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-ground);
+  box-shadow:
+    0 2.5rem 6rem -2rem oklch(0 0 0 / 0.75),
+    0 0 0 1px oklch(1 0 0 / 0.03);
+  font-size: 0.6875rem;
+  user-select: none;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  height: 2.125rem;
+  padding: 0 0.625rem;
+  border-bottom: 1px solid var(--color-line);
+  background: var(--color-surface-sunken);
+  color: var(--color-text-muted);
+}
+
+.mark {
+  width: 1.125rem;
+  height: 1.125rem;
+  margin-right: 0.375rem;
+  color: var(--color-text);
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  height: 100%;
+  padding: 0 0.625rem;
+  white-space: nowrap;
+}
+
+.tab b {
+  display: inline-grid;
+  place-items: center;
+  width: 0.9375rem;
+  height: 0.9375rem;
+  border-radius: 3px;
+  background: var(--color-surface-raised);
+  font-size: 0.5625rem;
+}
+
+.tabActive {
+  background: var(--color-ground);
+  box-shadow: inset 0 -2px 0 var(--color-accent);
+  color: var(--color-text);
+}
+
+.tabActive b {
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+}
+
+.search {
+  width: 9rem;
+  margin-left: auto;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--color-line);
+  border-radius: 4px;
+  color: var(--color-text-faint);
+}
+
+.add {
+  padding: 0.25rem 0.5rem;
+  color: var(--color-text);
+  white-space: nowrap;
+}
+
+.board {
+  display: grid;
+  grid-template-columns: 11.5rem minmax(0, 1fr) 10.5rem;
+  grid-template-rows: 13.5rem 6rem 3.25rem;
+  grid-template-areas:
+    'watch chart side'
+    'watch chart daily'
+    'account account account';
+  gap: 5px;
+  padding: 5px;
+}
+
+.panel {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: 4px;
+  background: var(--color-surface);
+}
+
+.watch {
+  grid-area: watch;
+}
+
+.chart {
+  display: flex;
+  flex-direction: column;
+  grid-area: chart;
+}
+
+.side {
+  grid-area: side;
+}
+
+.daily {
+  display: flex;
+  flex-direction: column;
+  grid-area: daily;
+}
+
+.account {
+  grid-area: account;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 1.625rem;
+  padding: 0 0.5rem;
+  border-bottom: 1px solid var(--color-line);
+  background: var(--color-surface-sunken);
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.group {
+  display: inline-grid;
+  place-items: center;
+  width: 0.875rem;
+  height: 0.875rem;
+  border-radius: 3px;
+  background: var(--color-link-a);
+  color: var(--color-link-ink);
+  font-size: 0.5625rem;
+  font-weight: 750;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 1fr 1.75rem 2.75rem 2.5rem;
+  align-items: center;
+  gap: 0.25rem;
+  height: 1.375rem;
+  padding: 0 0.5rem;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.selected {
+  background: var(--color-accent-wash);
+}
+
+.selected .symbol {
+  color: var(--color-accent-text);
+}
+
+.symbol {
+  font-weight: 650;
+}
+
+.market {
+  color: var(--color-text-faint);
+  font-size: 0.5rem;
+  font-weight: 700;
+}
+
+.num {
+  font-family: var(--font-data);
+  font-size: 0.625rem;
+  text-align: right;
+}
+
+.up {
+  color: var(--color-rise);
+}
+
+.down {
+  color: var(--color-fall);
+}
+
+.plot {
+  flex: 1;
+  min-height: 0;
+  padding: 0.5rem 0.5rem 0.25rem;
+  background-image:
+    linear-gradient(var(--color-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--color-grid) 1px, transparent 1px);
+  background-size:
+    100% 2.5rem,
+    4rem 100%;
+}
+
+.ticket {
+  display: grid;
+  gap: 0.4375rem;
+  padding: 0.5rem;
+}
+
+.sides {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 2px;
+  border: 1px solid var(--color-line);
+  border-radius: 4px;
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+.sides span {
+  padding: 0.1875rem;
+  border-radius: 3px;
+}
+
+.buy {
+  background: var(--color-surface-raised);
+  color: var(--color-accent-text);
+  font-weight: 650;
+}
+
+.field {
+  padding: 0.3125rem 0.4375rem;
+  border: 1px solid var(--color-line);
+  border-radius: 4px;
+  background: var(--color-surface-sunken);
+  color: var(--color-text-faint);
+}
+
+.submit {
+  padding: 0.375rem;
+  border-radius: 4px;
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+  font-weight: 650;
+  text-align: center;
+}
+
+.accountTabs {
+  display: flex;
+  gap: 1rem;
+  height: 1.625rem;
+  align-items: center;
+  padding: 0 0.625rem;
+  border-bottom: 1px solid var(--color-line);
+  background: var(--color-surface-sunken);
+  color: var(--color-text-faint);
+}
+
+.accountActive {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.caption {
+  margin-top: var(--space-3);
+  color: var(--color-text-faint);
+  font-size: var(--text-xs);
+  text-align: center;
+}
+
+@media (max-width: 47.99rem) {
+  .board {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 11rem 9rem;
+    grid-template-areas:
+      'chart'
+      'watch';
+  }
+
+  .side,
+  .daily,
+  .account,
+  .search,
+  .tab:not(.tabActive) {
+    display: none;
+  }
+}

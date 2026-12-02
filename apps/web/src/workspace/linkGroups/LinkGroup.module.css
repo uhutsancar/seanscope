@@ -1,0 +1,32 @@
+.badge {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 1.0625rem;
+  height: 1.0625rem;
+  border-radius: 3px;
+  color: var(--color-link-ink);
+  font-size: var(--text-2xs);
+  font-weight: 750;
+  line-height: 1;
+}
+
+.badge[data-group='none'] {
+  border: 1px dashed var(--color-line-strong);
+}
+
+.badge[data-group='A'] {
+  background: var(--color-link-a);
+}
+
+.badge[data-group='B'] {
+  background: var(--color-link-b);
+}
+
+.badge[data-group='C'] {
+  background: var(--color-link-c);
+}
+
+.badge[data-group='D'] {
+  background: var(--color-link-d);
+}

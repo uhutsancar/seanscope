@@ -1,0 +1,234 @@
+.layout {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  container-type: inline-size;
+}
+
+.adder {
+  padding: var(--space-2) var(--space-2) var(--space-1);
+}
+
+.grid {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  outline: none;
+}
+
+.grid:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--color-accent);
+}
+
+.scroller {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.track {
+  position: relative;
+  width: 100%;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(4.75rem, 1fr) 3rem minmax(4rem, 5rem) minmax(3.25rem, 4rem) minmax(
+      4.75rem,
+      6.5rem
+    );
+  align-items: center;
+  column-gap: var(--space-2);
+  padding: 0 var(--space-3) 0 var(--space-1);
+  font-size: var(--text-sm);
+}
+
+.track .row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  border-bottom: 1px solid var(--color-line);
+  cursor: pointer;
+}
+
+.track .row:hover {
+  background: var(--color-row-hover);
+}
+
+.track .row[aria-selected='true'] {
+  background: var(--color-accent-wash);
+}
+
+.track .row[aria-selected='true'] .symbol {
+  color: var(--color-accent-text);
+}
+
+.grid:focus-visible .row[data-active] {
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+}
+
+.row[data-drop='before'] {
+  box-shadow: inset 0 2px 0 var(--color-accent);
+}
+
+.row[data-drop='after'] {
+  box-shadow: inset 0 -2px 0 var(--color-accent);
+}
+
+.headerRow {
+  height: var(--row-height);
+  border-bottom: 1px solid var(--color-line);
+  color: var(--color-text-faint);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.headerRow > :first-child {
+  padding-left: 1.375rem;
+}
+
+.headerRow > :nth-child(3),
+.headerRow > :nth-child(4) {
+  text-align: right;
+}
+
+.symbolCell {
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.grip {
+  color: var(--color-text-faint);
+  cursor: grab;
+  opacity: 0.55;
+}
+
+.row:hover .grip {
+  opacity: 1;
+}
+
+.symbol {
+  overflow: hidden;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.number {
+  color: var(--color-text-faint);
+  font-family: var(--font-data);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.number[data-live] {
+  color: var(--color-text);
+}
+
+.number[data-direction='rise'] {
+  color: var(--color-rise);
+}
+
+.number[data-direction='fall'] {
+  color: var(--color-fall);
+}
+
+/* The flash sits behind the digits and only its opacity animates, so a tick never relayouts the row. */
+.price {
+  position: relative;
+  display: flex;
+  justify-content: flex-end;
+  margin-right: calc(var(--space-1) * -1);
+  padding-right: var(--space-1);
+}
+
+.price .number {
+  position: relative;
+}
+
+.flash {
+  position: absolute;
+  inset: 3px 0;
+  border-radius: 2px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.flash[data-direction='rise'] {
+  background: var(--color-rise);
+}
+
+.flash[data-direction='fall'] {
+  background: var(--color-fall);
+}
+
+.statusCell {
+  min-width: 0;
+}
+
+.listSelect {
+  max-width: 11rem;
+  height: var(--control-height-dense);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-sunken);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.listSelect:focus-visible {
+  border-color: var(--color-accent);
+  outline-offset: 1px;
+}
+
+.skeleton {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+}
+
+.skeleton span {
+  height: 0.75rem;
+  border-radius: 2px;
+  background: var(--color-surface-raised);
+}
+
+.skeleton span:nth-child(2n) {
+  width: 70%;
+}
+
+/* A narrow list keeps symbol, market and prices; the data state moves to the list's own status line. */
+@container (max-width: 23rem) {
+  .row {
+    grid-template-columns: minmax(4rem, 1fr) 2.75rem minmax(3rem, 4rem) minmax(3rem, 3.5rem);
+    column-gap: var(--space-1);
+  }
+
+  .row > :nth-child(5) {
+    display: none;
+  }
+}
+
+.listStatus {
+  padding: 0 var(--space-3) var(--space-2);
+}
+
+@container (min-width: 23rem) {
+  .listStatus {
+    display: none;
+  }
+}
+
+@media (pointer: coarse) {
+  .listSelect {
+    height: var(--control-height);
+  }
+}

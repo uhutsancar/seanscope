@@ -1,0 +1,18 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Terminal.Api/Terminal.Api.csproj" />
+    <Project Path="src/Terminal.Contracts/Terminal.Contracts.csproj" />
+    <Project Path="src/Terminal.Hosting/Terminal.Hosting.csproj" />
+    <Project Path="src/Terminal.MarketWorker/Terminal.MarketWorker.csproj" />
+    <Project Path="src/Terminal.Modules.Alerts/Terminal.Modules.Alerts.csproj" />
+    <Project Path="src/Terminal.Modules.Identity/Terminal.Modules.Identity.csproj" />
+    <Project Path="src/Terminal.Modules.MarketRead/Terminal.Modules.MarketRead.csproj" />
+    <Project Path="src/Terminal.Modules.PaperTrading/Terminal.Modules.PaperTrading.csproj" />
+    <Project Path="src/Terminal.Modules.Workspace/Terminal.Modules.Workspace.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Terminal.IntegrationTests/Terminal.IntegrationTests.csproj" />
+    <Project Path="tests/Terminal.LoadSmoke/Terminal.LoadSmoke.csproj" />
+    <Project Path="tests/Terminal.UnitTests/Terminal.UnitTests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Terminal.Contracts\Terminal.Contracts.csproj" />
+    <ProjectReference Include="..\Terminal.Hosting\Terminal.Hosting.csproj" />
+    <ProjectReference Include="..\Terminal.Modules.Alerts\Terminal.Modules.Alerts.csproj" />
+    <ProjectReference Include="..\Terminal.Modules.Identity\Terminal.Modules.Identity.csproj" />
+    <ProjectReference Include="..\Terminal.Modules.MarketRead\Terminal.Modules.MarketRead.csproj" />
+    <ProjectReference Include="..\Terminal.Modules.PaperTrading\Terminal.Modules.PaperTrading.csproj" />
+    <ProjectReference Include="..\Terminal.Modules.Workspace\Terminal.Modules.Workspace.csproj" />
+  </ItemGroup>
+</Project>

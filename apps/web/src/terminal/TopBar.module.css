@@ -1,0 +1,159 @@
+.topbar {
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+  border-bottom: 1px solid var(--color-line);
+  background: var(--color-ground);
+}
+
+.home {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 3.25rem;
+  color: var(--color-text);
+  font-size: 1.0625rem;
+  transition: opacity var(--duration-fast) var(--ease-out);
+}
+
+.home:hover {
+  opacity: 0.8;
+}
+
+.home:focus-visible {
+  outline-offset: -2px;
+}
+
+.tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+  padding: 0 var(--space-2) 0 var(--space-3);
+}
+
+.divider {
+  width: 1px;
+  height: 1.25rem;
+  background: var(--color-line);
+}
+
+.search {
+  width: clamp(10rem, 18vw, 17rem);
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  height: var(--control-height-dense);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.badge::before {
+  content: '';
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border-radius: 50%;
+  background: var(--color-text-faint);
+}
+
+.badge[data-connection='connected']::before {
+  background: var(--color-rise);
+}
+
+.badge[data-connection='reconnecting']::before {
+  background: var(--color-warning);
+}
+
+.badge[data-connection='disconnected'] {
+  background: var(--color-fall-wash);
+  color: var(--color-text);
+}
+
+.badge[data-connection='disconnected']::before {
+  background: var(--color-fall);
+}
+
+.save {
+  min-width: 6.5rem;
+  color: var(--color-text-faint);
+  font-size: var(--text-xs);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.save[data-status='error'],
+.save[data-status='conflict'] {
+  color: var(--color-warning);
+}
+
+.retry {
+  margin-left: var(--space-1);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent-text);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.addPanel {
+  border-color: var(--color-line);
+  color: var(--color-text);
+}
+
+.user {
+  max-width: 14rem;
+}
+
+.userEmail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 79.99rem) {
+  .save {
+    min-width: 0;
+  }
+
+  .saveText {
+    display: none;
+  }
+}
+
+/* Narrow bars keep the badge only while something is wrong; a healthy connection needs no space. */
+@media (max-width: 63.99rem) {
+  .badge[data-connection='connected'],
+  .userEmail,
+  .search kbd {
+    display: none;
+  }
+
+  .search {
+    width: 9rem;
+  }
+}
+
+@media (max-width: 39.99rem) {
+  .addPanelLabel {
+    display: none;
+  }
+
+  .tools {
+    gap: var(--space-1);
+    padding-left: var(--space-1);
+  }
+
+  .search {
+    width: 6.5rem;
+  }
+}

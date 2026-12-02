@@ -1,0 +1,31 @@
+# Secrets
+.env
+.env.*
+!.env.example
+*.local.json
+secrets*
+appsettings.*.local.json
+
+# .NET
+bin/
+obj/
+*.user
+.vs/
+TestResults/
+
+# Node / web
+node_modules/
+dist/
+playwright-report/
+test-results/
+blob-report/
+*.tsbuildinfo
+
+# Editors / OS
+.idea/
+.DS_Store
+Thumbs.db
+
+# Database backups
+backups/
+*.dump

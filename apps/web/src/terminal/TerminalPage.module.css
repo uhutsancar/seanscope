@@ -1,0 +1,81 @@
+.shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: var(--topbar-height) minmax(0, 1fr);
+  height: 100dvh;
+  background: var(--color-ground);
+}
+
+.main {
+  min-height: 0;
+  padding: 6px;
+}
+
+.loading {
+  position: relative;
+  height: 100%;
+}
+
+.frames {
+  display: grid;
+  grid-template-columns: 18rem minmax(0, 1fr) 20rem;
+  grid-template-rows: minmax(0, 1fr) 14rem;
+  grid-template-areas:
+    'watchlist chart side'
+    'account account account';
+  gap: 6px;
+  height: 100%;
+}
+
+.frame {
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  background:
+    linear-gradient(var(--color-surface-sunken), var(--color-surface-sunken)) top / 100%
+      var(--panel-tab-height) no-repeat,
+    var(--color-surface);
+}
+
+.watchlist {
+  grid-area: watchlist;
+}
+
+.chart {
+  grid-area: chart;
+}
+
+.side {
+  grid-area: side;
+}
+
+.account {
+  grid-area: account;
+}
+
+.status {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  padding: var(--space-3) var(--space-5);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+  box-shadow: var(--shadow-popover);
+  font-weight: 600;
+  transform: translate(-50%, -50%);
+}
+
+@media (max-width: 63.99rem) {
+  .frames {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) var(--tabbar-height);
+    grid-template-areas:
+      'chart'
+      'account';
+  }
+
+  .watchlist,
+  .side {
+    display: none;
+  }
+}

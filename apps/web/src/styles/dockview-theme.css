@@ -1,0 +1,108 @@
+/*
+ * Dockview's own stylesheet is global, so its theme is too. Every value maps to a token in tokens.css;
+ * the light class also carries the light tokens (tokens.css), which is how popout windows get them.
+ */
+.dockview-theme-terminal,
+.dockview-theme-terminal-light {
+  color-scheme: dark;
+
+  --dv-group-view-background-color: var(--color-surface);
+  --dv-tabs-and-actions-container-background-color: var(--color-surface);
+  --dv-tabs-and-actions-container-height: var(--panel-tab-height);
+  --dv-tabs-and-actions-container-font-size: var(--text-sm);
+  --dv-activegroup-visiblepanel-tab-background-color: var(--color-surface);
+  --dv-activegroup-hiddenpanel-tab-background-color: transparent;
+  --dv-inactivegroup-visiblepanel-tab-background-color: var(--color-surface);
+  --dv-inactivegroup-hiddenpanel-tab-background-color: transparent;
+  --dv-activegroup-visiblepanel-tab-color: var(--color-text);
+  --dv-activegroup-hiddenpanel-tab-color: var(--color-text-muted);
+  --dv-inactivegroup-visiblepanel-tab-color: var(--color-text-muted);
+  --dv-inactivegroup-hiddenpanel-tab-color: var(--color-text-faint);
+  --dv-tab-divider-color: var(--color-line);
+  --dv-separator-border: var(--color-line);
+  --dv-paneview-header-border-color: var(--color-line);
+  --dv-paneview-active-outline-color: var(--color-accent);
+  --dv-tabs-container-scrollbar-color: var(--color-line-strong);
+  --dv-scrollbar-background-color: var(--color-line-strong);
+  --dv-icon-hover-background-color: var(--color-surface-raised);
+
+  --dv-drag-over-background-color: var(--color-accent-wash);
+  --dv-drag-over-border-color: var(--color-accent);
+  --dv-drag-over-border: 1px solid var(--color-accent);
+  --dv-edge-dock-indicator-color: var(--color-accent);
+  --dv-edge-drop-strip-size: 8px;
+  --dv-active-sash-color: var(--color-accent);
+  --dv-sash-color: transparent;
+  --dv-active-sash-transition-duration: 0.1s;
+  --dv-active-sash-transition-delay: 0.25s;
+
+  --dv-floating-box-shadow: var(--shadow-popover);
+  --dv-floating-border: 1px solid var(--color-line-strong);
+  --dv-floating-group-border: none;
+  --dv-floating-group-dragging-opacity: 0.5;
+  --dv-floating-titlebar-height: 22px;
+  --dv-floating-titlebar-background-color: var(--color-surface-sunken);
+  --dv-floating-titlebar-border-bottom: var(--dv-floating-border);
+  --dv-overlay-z-index: 999;
+
+  --dv-border-radius: var(--radius-sm);
+  --dv-tab-border-radius: 0px;
+  --dv-sash-border-radius: 2px;
+  --dv-dropdown-border-radius: var(--radius-md);
+  --dv-spacing-padding: 0px;
+  --dv-tab-margin: 0;
+  --dv-tab-font-size: inherit;
+  --dv-tab-close-icon-size: inherit;
+
+  --dv-tab-group-color-grey: var(--color-text-faint);
+  --dv-tab-group-color-blue: var(--color-link-a);
+  --dv-tab-group-color-red: var(--color-danger);
+  --dv-tab-group-color-yellow: var(--color-warning);
+  --dv-tab-group-color-green: var(--color-link-c);
+  --dv-tab-group-color-pink: var(--color-link-b);
+  --dv-tab-group-color-purple: var(--color-link-d);
+  --dv-tab-group-color-cyan: var(--color-link-c);
+  --dv-tab-group-color-orange: var(--color-warning);
+  --dv-tab-group-chip-padding: 4px 8px;
+  --dv-tab-group-chip-border-radius: var(--radius-sm);
+  --dv-tab-group-chip-font-size: var(--text-2xs);
+  --dv-tab-group-line-height: 2px;
+  --dv-tab-group-line-opacity: 0.6;
+
+  background: var(--color-ground);
+  color: var(--color-text);
+  font-family: var(--font-ui);
+}
+
+.dockview-theme-terminal-light {
+  color-scheme: light;
+}
+
+.dockview-theme-terminal .dv-groupview,
+.dockview-theme-terminal-light .dv-groupview {
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.dockview-theme-terminal .dv-tabs-and-actions-container,
+.dockview-theme-terminal-light .dv-tabs-and-actions-container {
+  border-bottom: 1px solid var(--color-line);
+}
+
+/* The current tab of the focused group carries an ink underline: the board's only mark of focus. */
+.dockview-theme-terminal .dv-groupview.dv-active-group .dv-tab.dv-active-tab,
+.dockview-theme-terminal-light .dv-groupview.dv-active-group .dv-tab.dv-active-tab {
+  box-shadow: inset 0 -2px 0 var(--color-accent);
+}
+
+.dockview-theme-terminal .dv-tab:focus-visible::after,
+.dockview-theme-terminal-light .dv-tab:focus-visible::after {
+  outline: 2px solid var(--color-accent) !important;
+  outline-offset: -2px;
+}
+
+.dockview-theme-terminal .dv-popout-window,
+.dockview-theme-terminal-light .dv-popout-window {
+  background: var(--color-ground);
+}

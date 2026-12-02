@@ -1,0 +1,128 @@
+.page {
+  display: grid;
+  grid-template-columns: minmax(22rem, 30rem) minmax(0, 1fr);
+  min-height: 100dvh;
+  background: var(--color-ground);
+}
+
+.pane {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  padding: var(--space-6) clamp(1.25rem, 3.5vw, 3rem);
+  border-right: 1px solid var(--color-line);
+  background: var(--color-surface-sunken);
+}
+
+.brandLink {
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.main {
+  display: flex;
+  align-items: center;
+  padding: var(--space-7) 0;
+}
+
+.main section {
+  width: 100%;
+  max-width: 23rem;
+}
+
+.title {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 640;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+}
+
+.lead {
+  margin: var(--space-2) 0 var(--space-6);
+  color: var(--color-text-muted);
+}
+
+.switch {
+  margin-top: var(--space-5);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--color-line);
+  color: var(--color-text-muted);
+}
+
+.footer {
+  color: var(--color-text-faint);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+}
+
+.showcase {
+  position: relative;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.showcaseBody {
+  width: min(100%, 40rem);
+  padding: var(--space-7) clamp(2rem, 6vw, 5rem);
+}
+
+.showcaseTitle {
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 620;
+  letter-spacing: -0.015em;
+}
+
+.clock {
+  margin-top: var(--space-5);
+  padding: var(--space-6) var(--space-5) var(--space-5);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-sunken);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-5);
+  margin: var(--space-7) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.facts li {
+  display: grid;
+  gap: var(--space-1);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-line-strong);
+  font-size: var(--text-sm);
+}
+
+.facts strong {
+  font-weight: 650;
+}
+
+.facts span {
+  color: var(--color-text-muted);
+  line-height: 1.5;
+}
+
+@media (max-width: 63.99rem) {
+  .page {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pane {
+    border-right: 0;
+  }
+
+  .main section {
+    margin: 0 auto;
+  }
+
+  .showcase {
+    display: none;
+  }
+}

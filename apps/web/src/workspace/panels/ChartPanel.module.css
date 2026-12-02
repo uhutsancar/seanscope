@@ -1,0 +1,91 @@
+.canvas {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background-color: var(--color-surface-sunken);
+}
+
+.chart {
+  position: absolute;
+  inset: 0;
+}
+
+/* Without a symbol there is nothing to scale; empty axes would read as a broken chart. */
+.chart[data-idle] {
+  visibility: hidden;
+}
+
+/* Above the canvas but out of the pointer's way, so the crosshair still reaches the top-left bars. */
+.legend {
+  position: absolute;
+  z-index: 2;
+  top: var(--space-2);
+  left: var(--space-3);
+  display: grid;
+  gap: 0.125rem;
+  max-width: calc(100% - 5rem);
+  padding: var(--space-1) var(--space-2) var(--space-1) 0;
+  border-radius: var(--radius-sm);
+  background: color-mix(in oklab, var(--color-surface-sunken) 86%, transparent);
+  pointer-events: none;
+}
+
+.legend[hidden] {
+  display: none;
+}
+
+.legendTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  font-weight: 500;
+}
+
+.legendSymbol {
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: 650;
+  letter-spacing: -0.005em;
+}
+
+.readout {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  color: var(--color-text-faint);
+  font-family: var(--font-data);
+  font-size: var(--text-2xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.6;
+}
+
+.readout[hidden] {
+  display: none;
+}
+
+.readout [data-part='value'] {
+  color: var(--color-text);
+}
+
+.readout[data-direction='rise'] [data-part='value'] {
+  color: var(--color-rise);
+}
+
+.readout[data-direction='fall'] [data-part='value'] {
+  color: var(--color-fall);
+}
+
+.message {
+  position: relative;
+  z-index: 2;
+  max-width: 26ch;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  text-align: center;
+}

@@ -1,0 +1,138 @@
+:root {
+  color-scheme: dark;
+
+  /* Neutral graphite, stepped by lightness rather than by shadow. */
+  --color-ground: oklch(0.13 0.004 265);
+  --color-surface: oklch(0.172 0.004 265);
+  --color-surface-raised: oklch(0.218 0.005 265);
+  --color-surface-sunken: oklch(0.152 0.004 265);
+  --color-line: oklch(0.252 0.005 265);
+  --color-line-strong: oklch(0.345 0.006 265);
+  --color-grid: oklch(0.198 0.004 265);
+  --color-row-hover: oklch(0.205 0.005 265);
+
+  --color-text: oklch(0.965 0.002 265);
+  --color-text-muted: oklch(0.77 0.005 265);
+  --color-text-faint: oklch(0.645 0.006 265);
+
+  /* The primary voice is ink: the text colour inverted. Colour stays free for prices. */
+  --color-accent: oklch(0.955 0.002 265);
+  --color-accent-strong: oklch(1 0 0);
+  --color-accent-ink: oklch(0.165 0.004 265);
+  --color-accent-wash: oklch(0.955 0.002 265 / 0.09);
+  --color-accent-text: var(--color-text);
+
+  --color-danger: oklch(0.7 0.17 25);
+  --color-danger-wash: oklch(0.7 0.17 25 / 0.12);
+
+  /* Price direction and buy/sell only: never decoration, never status. */
+  --color-rise: oklch(0.73 0.135 162);
+  --color-fall: oklch(0.67 0.185 23);
+  --color-rise-wash: oklch(0.73 0.135 162 / 0.13);
+  --color-buy: var(--color-rise);
+  --color-sell: var(--color-fall);
+  --color-on-action: oklch(0.17 0.01 265);
+  --color-fall-wash: oklch(0.67 0.185 23 / 0.13);
+  --color-warning: oklch(0.83 0.12 85);
+  --color-warning-wash: oklch(0.83 0.12 85 / 0.12);
+
+  /* Line and area charts: one calm blue that is neither rise nor fall. */
+  --color-chart-line: oklch(0.72 0.11 252);
+
+  --color-link-a: oklch(0.74 0.12 240);
+  --color-link-b: oklch(0.74 0.14 330);
+  --color-link-c: oklch(0.78 0.1 195);
+  --color-link-d: oklch(0.74 0.12 290);
+  --color-link-ink: oklch(0.18 0.02 252);
+
+  --color-scrim: oklch(0.1 0.01 252 / 0.6);
+  --shadow-popover: 0 0.75rem 2rem -0.75rem oklch(0 0 0 / 0.6), 0 0.125rem 0.5rem oklch(0 0 0 / 0.3);
+
+  --font-ui: 'Geist Variable', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  --font-display: 'Geist Variable', 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
+  --font-data: 'Geist Mono Variable', 'Cascadia Mono', ui-monospace, Menlo, Consolas, monospace;
+
+  --text-2xs: 0.6875rem;
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-base: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.75rem;
+  --text-2xl: 2.5rem;
+  --text-hero: clamp(2.75rem, 6.4vw, 5.5rem);
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 4rem;
+
+  --radius-sm: 5px;
+  --radius-md: 8px;
+  --radius-lg: 14px;
+  --radius-pill: 999px;
+
+  --control-height: 2.75rem;
+  --control-height-compact: 2.25rem;
+  --control-height-dense: 1.75rem;
+  --topbar-height: 3rem;
+  --tabbar-height: 3.5rem;
+  --row-height: 2rem;
+  --panel-tab-height: 2.125rem;
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --duration-fast: 120ms;
+  --duration-base: 220ms;
+}
+
+/* The light theme is paper white with the same neutral hue; ink stays the primary voice. */
+:root[data-theme='light'],
+.dockview-theme-terminal-light {
+  color-scheme: light;
+
+  --color-ground: oklch(0.962 0.002 265);
+  --color-surface: oklch(0.997 0.001 265);
+  --color-surface-raised: oklch(0.948 0.003 265);
+  --color-surface-sunken: oklch(0.997 0.001 265);
+  --color-line: oklch(0.905 0.004 265);
+  --color-line-strong: oklch(0.79 0.006 265);
+  --color-grid: oklch(0.95 0.003 265);
+  --color-row-hover: oklch(0.968 0.003 265);
+
+  --color-text: oklch(0.2 0.006 265);
+  --color-text-muted: oklch(0.42 0.008 265);
+  --color-text-faint: oklch(0.52 0.008 265);
+
+  --color-accent: oklch(0.2 0.006 265);
+  --color-accent-strong: oklch(0.31 0.006 265);
+  --color-accent-ink: oklch(0.99 0.001 265);
+  --color-accent-wash: oklch(0.2 0.006 265 / 0.07);
+  --color-accent-text: var(--color-text);
+
+  --color-danger: oklch(0.55 0.19 25);
+  --color-danger-wash: oklch(0.55 0.19 25 / 0.09);
+  --color-rise: oklch(0.56 0.13 162);
+  --color-fall: oklch(0.565 0.2 24);
+  --color-rise-wash: oklch(0.56 0.13 162 / 0.1);
+  --color-buy: oklch(0.5 0.12 162);
+  --color-sell: oklch(0.53 0.2 25);
+  --color-on-action: oklch(0.995 0 0);
+  --color-fall-wash: oklch(0.565 0.2 24 / 0.09);
+  --color-warning: oklch(0.56 0.12 75);
+  --color-warning-wash: oklch(0.75 0.14 85 / 0.18);
+  --color-chart-line: oklch(0.52 0.15 256);
+
+  --color-link-a: oklch(0.55 0.15 245);
+  --color-link-b: oklch(0.55 0.18 335);
+  --color-link-c: oklch(0.56 0.1 195);
+  --color-link-d: oklch(0.52 0.15 290);
+  --color-link-ink: oklch(0.99 0.005 252);
+
+  --color-scrim: oklch(0.2 0.01 252 / 0.35);
+  --shadow-popover:
+    0 0.75rem 2rem -0.75rem oklch(0.2 0.02 252 / 0.3), 0 0.125rem 0.5rem oklch(0.2 0.02 252 / 0.12);
+}

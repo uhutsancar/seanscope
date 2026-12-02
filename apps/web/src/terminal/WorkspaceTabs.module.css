@@ -1,0 +1,126 @@
+.strip {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: stretch;
+  min-width: 0;
+}
+
+.tabs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tabCell {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 2.125rem;
+  border-radius: var(--radius-md);
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.tabCell:hover {
+  background: var(--color-surface);
+}
+
+.tabCell[data-active] {
+  background: var(--color-surface-raised);
+}
+
+.tab {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 100%;
+  max-width: 15rem;
+  padding: 0 var(--space-3) 0 var(--space-3);
+  border: 0;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.tabCell[data-active] .tab {
+  padding-right: var(--space-1);
+  color: var(--color-text);
+}
+
+.tab:hover {
+  color: var(--color-text);
+}
+
+.tab:focus-visible {
+  border-radius: var(--radius-md);
+  outline-offset: -2px;
+}
+
+.index {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  min-width: 1.125rem;
+  height: 1.125rem;
+  padding: 0 0.25rem;
+  border-radius: 4px;
+  background: var(--color-surface-raised);
+  color: var(--color-text-faint);
+  font-size: var(--text-2xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.tabCell[data-active] .index {
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+}
+
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.more {
+  margin-right: var(--space-1);
+}
+
+.add {
+  display: grid;
+  flex: none;
+  place-items: center;
+  align-self: center;
+  width: 2.125rem;
+  height: 2.125rem;
+  margin-left: 2px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.add:hover:not(:disabled) {
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.add:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.add:focus-visible {
+  outline-offset: -2px;
+}
+
+@media (max-width: 39.99rem) {
+  .tab {
+    max-width: 8rem;
+  }
+}

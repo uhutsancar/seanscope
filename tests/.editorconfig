@@ -1,0 +1,5 @@
+[*.cs]
+# Test names read as sentences: Login_with_wrong_password_returns_401
+dotnet_diagnostic.CA1707.severity = none
+# xUnit discovers public test classes; they cannot be internal
+dotnet_diagnostic.CA1515.severity = none

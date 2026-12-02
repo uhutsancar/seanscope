@@ -1,0 +1,164 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      load:
+        description: Run the k6 load scenarios (synthetic mode, reduced size)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# plan-07 §4: no provider key is defined anywhere in CI and the market mode is forced to synthetic.
+env:
+  Market__Mode: synthetic
+  Market__Bist__Provider: synthetic
+  Market__Us__Provider: synthetic
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+
+jobs:
+  backend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - run: dotnet restore Terminal.slnx --locked-mode
+      # Directory.Build.props sets TreatWarningsAsErrors.
+      - run: dotnet build Terminal.slnx -c Release --no-restore
+      # Unit, integration (Testcontainers: PostgreSQL, Kafka, Redis) and contract tests.
+      - run: dotnet test Terminal.slnx -c Release --no-build
+
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: apps/web/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: apps/web/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm exec tsc -b
+      - run: pnpm test
+      - run: pnpm build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-dist
+          path: apps/web/dist
+          retention-days: 3
+
+  e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    needs: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: apps/web/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: apps/web/pnpm-lock.yaml
+      - uses: ./.github/actions/stack
+      - run: pnpm --dir apps/web install --frozen-lockfile
+      - run: pnpm --dir apps/web exec playwright install --with-deps chromium
+      - run: pnpm --dir apps/web e2e
+      # The allowlist counter: in synthetic mode no request may have reached a market-data provider.
+      - name: No provider request was made
+        run: |
+          count="$(docker exec market-terminal-postgres psql -U terminal -d terminal -tAc 'SELECT count(*) FROM market.provider_request_log')"
+          echo "provider_request_log rows: ${count}"
+          test "${count}" = 0
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: apps/web/playwright-report
+          retention-days: 7
+
+  security:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    needs: [frontend]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Secret scan (gitleaks, full history)
+        run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.27.2 git /repo --redact --no-banner
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Vulnerable NuGet packages
+        run: |
+          dotnet restore Terminal.slnx --locked-mode
+          dotnet list Terminal.slnx package --vulnerable --include-transitive | tee vulnerable.txt
+          ! grep -q "has the following vulnerable packages" vulnerable.txt
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: apps/web/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Vulnerable npm packages (production)
+        run: pnpm --dir apps/web audit --prod
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-dist
+          path: apps/web/dist
+      - name: Key patterns in the frontend bundle
+        run: node apps/web/scripts/scan-bundle.mjs
+      - name: Brokerage hosts in code
+        run: |
+          if grep -rIn --exclude-dir=.git \
+               --exclude=OutboundAllowlistTests.cs -e 'api\.alpaca\.markets' -e 'paper-api\.alpaca\.markets' .; then
+            echo "A brokerage host appears in the code base." >&2
+            exit 1
+          fi
+
+  load:
+    if: github.event_name == 'workflow_dispatch' && inputs.load
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - uses: ./.github/actions/stack
+      - name: Start worker and API (Release)
+        run: |
+          dotnet build Terminal.slnx -c Release
+          nohup dotnet run --project src/Terminal.MarketWorker -c Release --no-build > worker.log 2>&1 &
+          RateLimiting__Auth__PermitsPerMinute=10000 nohup dotnet run --project src/Terminal.Api -c Release --no-build > api.log 2>&1 &
+          for _ in $(seq 1 60); do curl -skf https://localhost:5081/health/ready && break; sleep 2; done
+      - name: k6 (reduced size for a hosted runner)
+        run: |
+          LOAD_PASSWORD="$(grep ^LOAD_PASSWORD= .env | cut -d= -f2-)"
+          export LOAD_PASSWORD
+          for script in fanout.js bars-burst.js reconnect-storm.js; do
+            docker run --rm --network host -e LOAD_PASSWORD -e API_URL=https://localhost:5081 \
+              -e CONNECTIONS=200 -e USERS=50 -e HOLD_S=120 -e RAMP_S=30 \
+              -v "$PWD/tests/load:/scripts:ro" grafana/k6:2.3.0 run --quiet "/scripts/${script}"
+          done

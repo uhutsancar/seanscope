@@ -1,0 +1,75 @@
+.sketch {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.rise line,
+.fall line {
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.rise line {
+  stroke: var(--color-rise);
+}
+
+.rise rect {
+  fill: var(--color-rise);
+}
+
+.fall line {
+  stroke: var(--color-fall);
+}
+
+.fall rect {
+  fill: var(--color-fall);
+}
+
+.line {
+  fill: none;
+  stroke: var(--color-accent);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
+}
+
+.volumeRise {
+  fill: var(--color-rise);
+  opacity: 0.28;
+}
+
+.volumeFall {
+  fill: var(--color-fall);
+  opacity: 0.28;
+}
+
+.lastPrice {
+  stroke: var(--color-accent);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+  vector-effect: non-scaling-stroke;
+  opacity: 0.8;
+}
+
+/* The one authored moment on arrival: the session draws itself in from the left. */
+.series {
+  animation: draw-in 1.1s var(--ease-out) 0.15s both;
+}
+
+@keyframes draw-in {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .series {
+    animation: none;
+  }
+}

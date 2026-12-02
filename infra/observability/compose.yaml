@@ -1,0 +1,78 @@
+name: market-terminal-observability
+
+# plan-07 §1. Host-run API/worker export to 127.0.0.1:OTEL_GRPC_HOST_PORT; containers on market-terminal-net
+# (the messaging project's network) use market-terminal-otel-collector:4317. Every port is bound to 127.0.0.1 only.
+services:
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.130.0
+    container_name: market-terminal-otel-collector
+    restart: unless-stopped
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ./otel-collector.yaml:/etc/otelcol/config.yaml:ro
+    ports:
+      - "127.0.0.1:${OTEL_GRPC_HOST_PORT:-14317}:4317"
+    depends_on:
+      - jaeger
+    networks:
+      - market-terminal-net
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    container_name: market-terminal-prometheus
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=7d
+    volumes:
+      - ./prometheus:/etc/prometheus:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "127.0.0.1:${PROMETHEUS_HOST_PORT:-19090}:9090"
+    networks:
+      - market-terminal-net
+
+  jaeger:
+    image: jaegertracing/jaeger:2.8.0
+    container_name: market-terminal-jaeger
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${JAEGER_UI_HOST_PORT:-16686}:16686"
+    networks:
+      - market-terminal-net
+
+  grafana:
+    image: grafana/grafana:13.2.2
+    container_name: market-terminal-grafana
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in the repository .env}
+      # Read-only viewing without signing in; the port is reachable from this machine only.
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "127.0.0.1:${GRAFANA_HOST_PORT:-13000}:3000"
+    depends_on:
+      - prometheus
+      - jaeger
+    networks:
+      - market-terminal-net
+
+networks:
+  market-terminal-net:
+    name: market-terminal-net
+    external: true
+
+volumes:
+  prometheus-data:
+    name: market-terminal-prometheus-data
+  grafana-data:
+    name: market-terminal-grafana-data

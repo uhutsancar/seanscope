@@ -1,0 +1,34 @@
+.brand {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.45em;
+  color: var(--color-text);
+}
+
+.sm {
+  font-size: 0.9375rem;
+}
+
+.md {
+  font-size: 1.0625rem;
+}
+
+.lg {
+  font-size: 1.25rem;
+}
+
+.mark {
+  flex: none;
+  width: 1.4em;
+  height: 1.4em;
+  fill: currentColor;
+}
+
+.wordmark {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  line-height: 1;
+  white-space: nowrap;
+}

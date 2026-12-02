@@ -1,0 +1,108 @@
+.base {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--control-height);
+  padding: 0 var(--space-5);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  font-size: var(--text-base);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+
+.base:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.base:disabled {
+  cursor: progress;
+  opacity: 0.65;
+}
+
+.primary {
+  composes: base;
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+}
+
+.primary:hover:not(:disabled) {
+  background: var(--color-accent-strong);
+}
+
+.ghost {
+  composes: base;
+  background: transparent;
+  border-color: var(--color-line-strong);
+  color: var(--color-text);
+}
+
+.ghost:hover:not(:disabled) {
+  background: var(--color-surface-raised);
+}
+
+.danger {
+  composes: base;
+  background: var(--color-danger);
+  color: var(--color-accent-ink);
+}
+
+.danger:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+/* Square, icon-only: tab close, group actions, panel tools. */
+.icon {
+  composes: base;
+  min-width: var(--control-height-dense);
+  min-height: var(--control-height-dense);
+  padding: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+}
+
+.icon:hover:not(:disabled) {
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+}
+
+/* Marketing and sign-in actions: the larger, rounded voice of the front door. */
+.pill {
+  composes: primary;
+  min-height: 3rem;
+  padding: 0 1.5rem;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-md);
+}
+
+.pillGhost {
+  composes: ghost;
+  min-height: 3rem;
+  padding: 0 1.5rem;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-md);
+}
+
+.compact {
+  min-height: var(--control-height-compact);
+  padding: 0 var(--space-4);
+  font-size: var(--text-sm);
+}
+
+@media (pointer: coarse) {
+  .compact,
+  .icon {
+    min-height: var(--control-height);
+  }
+
+  .icon {
+    min-width: var(--control-height);
+  }
+}

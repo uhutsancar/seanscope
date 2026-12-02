@@ -1,0 +1,8 @@
+groups:
+  - name: terminal
+    rules:
+      # plan-07 §2 redis_cache_hit_ratio: hits over all lookups in the last minute, per cache (quote, open_bar).
+      - record: redis_cache_hit_ratio
+        expr: >
+          sum by (cache) (rate(redis_cache_lookups_total{result="hit"}[1m]))
+          / sum by (cache) (rate(redis_cache_lookups_total[1m]))
