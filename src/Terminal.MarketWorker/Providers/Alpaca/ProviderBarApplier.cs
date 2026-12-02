@@ -60,7 +60,7 @@ internal sealed partial class ProviderBarApplier(
 
                 if (processed > 0)
                 {
-                    consumer.Commit();
+                    consumer.CommitThroughRebalance(logger);
                 }
             }
         }

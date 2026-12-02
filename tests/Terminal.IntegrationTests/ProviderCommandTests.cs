@@ -70,7 +70,7 @@ public sealed class ProviderCommandTests(ApiFixture api) : IAsyncLifetime
         start.SetResult();
 
         (await Task.WhenAll(posts)).ShouldAllBe(status => status == HttpStatusCode.Accepted);
-        await Until(() => logs.Sum(l => l.Snapshot().Count(line => line.StartsWith("command ", StringComparison.Ordinal) && line.Contains(": apinoktam refresh ", StringComparison.Ordinal))) == 10);
+        await Until(() => HandledCommands(logs) == 10);
         server.RestRequests("/v1/bist").ShouldBe(1);
         (await ProviderHost.UsedAsync(api.ConnectionString, "apinoktam", scope)).ShouldBe(1);
         foreach (var session in sessions)
@@ -162,6 +162,14 @@ public sealed class ProviderCommandTests(ApiFixture api) : IAsyncLifetime
         await hub.InvokeAsync<SubscribeResult>("Subscribe", (Guid)us, QuoteAndBar, "1m", Ct);
         await hub.InvokeAsync<SubscribeResult>("Subscribe", (Guid)bist, QuoteAndBar, "5m", Ct);
     }
+
+    // A command whose commit a rebalance deferred runs again on the partition's new owner: count each command once.
+    private static int HandledCommands(CapturedLogs[] logs) => logs
+        .SelectMany(l => l.Snapshot())
+        .Where(line => line.StartsWith("command ", StringComparison.Ordinal) && line.Contains(": apinoktam refresh ", StringComparison.Ordinal))
+        .Select(line => line[..line.IndexOf(':', StringComparison.Ordinal)])
+        .Distinct(StringComparer.Ordinal)
+        .Count();
 
     private static Task Until(Func<bool> condition) => Until(() => Task.FromResult(condition()));
 

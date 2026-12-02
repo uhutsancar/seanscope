@@ -45,7 +45,7 @@ internal sealed partial class OpsCommandService(
 
                 await HandleAsync(result, stoppingToken);
                 consumer.StoreOffset(result);
-                consumer.Commit();
+                consumer.CommitThroughRebalance(logger);
             }
         }
         finally

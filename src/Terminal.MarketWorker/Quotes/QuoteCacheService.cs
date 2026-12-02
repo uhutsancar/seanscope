@@ -71,7 +71,7 @@ internal sealed class QuoteCacheService(
 
         if (processed > 0)
         {
-            consumer.Commit();
+            consumer.CommitThroughRebalance(logger);
         }
     }
 

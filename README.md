@@ -1,54 +1,54 @@
 # Seanscope
 
-BIST ve ABD hisselerini tek çalışma alanında izleyen, grafik üzerinden **sanal** emir verilebilen web tabanlı piyasa terminali.
+A web-based market terminal for following BIST and US stocks in one workspace and placing **paper** orders from the chart.
 
-Paneller sürüklenip yerleştirilir, grafikler canlı akar, emirler bir simülasyon motorunda gerçekleşir. Piyasa verisi sentetik olarak üretilebilir ya da gerçek sağlayıcılardan (BIST için apinoktam, ABD için Alpaca) alınabilir.
+Panels are dragged into place, charts stream live, and orders fill in a simulation engine. Market data can be generated synthetically or taken from real providers (apinoktam for BIST, Alpaca for the US).
 
-> **Gerçek emir yoktur.** Alım satım, bakiye ve pozisyonlar tamamen uygulamanın kendi simülasyonudur. Uygulama dışarıya yalnızca piyasa verisi sağlayıcılarının adreslerine istek atabilir; aracı kurum emir ve hesap adresleri kod düzeyinde engellenir ([`OutboundAllowlist`](src/Terminal.Hosting/OutboundAllowlist.cs)).
+> **There are no real orders.** Trading, balances and positions are entirely the application's own simulation. The application may only send requests to market data providers; brokerage order and account hosts are blocked in code ([`OutboundAllowlist`](src/Terminal.Hosting/OutboundAllowlist.cs)).
 
-## Özellikler
+## Features
 
-**Çalışma alanı**
-- Sürükle bırak ile düzenlenen paneller (Dockview). Kullanıcı başına 10 çalışma alanı, her birinde en çok 20 panel.
-- Dokuz panel türü: Takip listesi, Grafik, Emir formu, Varlık detayı, Emirler, Pozisyonlar, Bakiye, Gerçekleşmeler, Alarmlar.
-- Bağlantı grupları: aynı gruptaki paneller seçili sembolü paylaşır.
-- Paneller ayrı bir tarayıcı penceresine taşınabilir. Dar ekranlarda sadeleştirilmiş bir görünüm açılır.
-- Koyu ve açık tema.
+**Workspace**
+- Drag-and-drop panels (Dockview). Up to 10 workspaces per user, each with at most 20 panels.
+- Nine panel types: Watchlist, Chart, Order form, Instrument details, Orders, Positions, Balance, Fills, Alerts.
+- Link groups: panels in the same group share the selected symbol.
+- Panels can be moved into a separate browser window. Narrow screens get a simplified layout.
+- Dark and light themes.
 
-**Grafik**
-- Beş grafik tipi: mum, içi boş mum, OHLC çubuk, çizgi, alan.
-- 1 dakika, 5 dakika, 15 dakika, 1 saat ve 1 gün periyotları. Son mum canlı güncellenir.
-- İmlecin altındaki mumun açılış, en yüksek, en düşük, kapanış, değişim ve hacim bilgisi.
-- Veri olmayan aralıklar boş bırakılır ve işaretlenir. Bağlantı kopup geri geldiğinde grafik eksik mumları kendisi tamamlar.
-- Sağ tık ile o fiyata alarm kurma; kurulu alarmlar grafikte çizgi olarak görünür.
+**Chart**
+- Five chart types: candles, hollow candles, OHLC bars, line, area.
+- 1-minute, 5-minute, 15-minute, 1-hour and 1-day intervals. The last candle updates live.
+- Open, high, low, close, change and volume for the candle under the cursor.
+- Ranges without data are left empty and marked. When the connection drops and comes back, the chart fills in the missing candles itself.
+- Right-click to set an alert at that price; active alerts appear as lines on the chart.
 
-**Sanal işlem**
-- Piyasa (market) ve limit emir; gün içi (day) ya da iptal edilene kadar (GTC) geçerlilik.
-- Kısmi gerçekleşme, komisyon ve limit emirde bakiye rezervasyonu.
-- Her hesap 1.000.000 TRY ve 50.000 USD ile açılır.
-- Aynı emir iki kez gönderilirse ikinci istek mevcut emri döndürür (idempotency anahtarı). Hesap mutabakatı için ayrı bir komut vardır.
+**Paper trading**
+- Market and limit orders; day or good-till-cancelled (GTC) time in force.
+- Partial fills, commission, and balance reservation for limit orders.
+- Every account opens with 1,000,000 TRY and 50,000 USD.
+- If the same order is sent twice, the second request returns the existing order (idempotency key). A separate command reconciles accounts.
 
-**Alarmlar**
-- Fiyat eşiği alarmları: tek seferlik ya da bekleme süreli otomatik. Tetiklenince anlık bildirim gelir.
+**Alerts**
+- Price threshold alerts: one-shot, or automatic with a cooldown. A notification arrives the moment one triggers.
 
-**Piyasa verisi**
-- **Sentetik mod (varsayılan):** 28 BIST ve 22 ABD hissesi için gerçekçi fiyat akışı. İlk açılışta 30 günlük geçmiş üretir; dışarıya hiç istek atmaz.
-- **Canlı mod:** BIST için apinoktam, ABD için Alpaca (IEX canlı akışı ve geçmiş mumlar). Her sağlayıcının toplam 500 HTTP isteklik, sıfırlanmayan bir bütçesi vardır.
+**Market data**
+- **Synthetic mode (default):** a realistic price feed for 28 BIST and 22 US stocks. It generates 30 days of history on first start and never sends a request outside.
+- **Live mode:** apinoktam for BIST, Alpaca for the US (IEX live stream and historical bars). Each provider has a budget of 500 HTTP requests in total, which never resets.
 
-## Mimari
+## Architecture
 
 ```mermaid
 flowchart LR
     subgraph worker["Terminal.MarketWorker"]
-        feed["Sentetik piyasa<br/>veya sağlayıcı adaptörü"]
+        feed["Synthetic market<br/>or provider adapter"]
         bars["bar-builder"]
         quotes["quote-cache"]
     end
 
-    subgraph api["Terminal.Api (modüler monolit)"]
+    subgraph api["Terminal.Api (modular monolith)"]
         market["MarketRead<br/>fan-out"]
-        paper["PaperTrading<br/>dolum motoru, outbox"]
-        alerts["Alerts<br/>alarm motoru"]
+        paper["PaperTrading<br/>fill engine, outbox"]
+        alerts["Alerts<br/>alert engine"]
     end
 
     kafka[("Kafka")]
@@ -75,112 +75,112 @@ flowchart LR
     alerts -- "SignalR /hubs/alerts" --> web
 ```
 
-- **Terminal.MarketWorker** fiyat akışını üretir ya da sağlayıcıdan çeker ve Kafka'ya yazar. `bar-builder` işlemlerden dakikalık mumları kurar; kapananları PostgreSQL'e, açık mumu Redis'e yazar ve `market.bars.v1`'e basar. Üst periyotlar (5m, 15m, 1h, 1d) PostgreSQL'de türetilir. `quote-cache` son fiyatları Redis'te tutar.
-- **Terminal.Api** modüler bir monolittir: Identity, MarketRead, Workspace, PaperTrading, Alerts. Her modülün kendi `DbContext`'i ve kendi PostgreSQL şeması vardır (`identity`, `market`, `workspace`, `paper`, `alerts`). Modüller birbirinin tablosuna erişmez; `Terminal.Contracts` üzerinden konuşur.
-- **Teslim garantisi:** Emir ve alarm olayları Outbox ile yayınlanır, tüketiciler Inbox ile tekrarı eler. İşlenemeyen mesajlar `dlq.v1`'e düşer. Redis, Kafka ya da PostgreSQL erişilemezse API `503` ve `Retry-After` döner.
-- **Tarayıcı** sunucu verisini TanStack Query ile alır, canlı fiyatları SignalR (MessagePack) ile dinler. Fiyat güncellemeleri React state'ine yazılmaz; grafik serisine ve satır aboneliklerine doğrudan gider, ekran güncellemeleri `requestAnimationFrame` ile birleştirilir.
+- **Terminal.MarketWorker** generates the price feed or pulls it from a provider and writes it to Kafka. `bar-builder` builds one-minute candles from trades; it writes closed candles to PostgreSQL and the open candle to Redis, and publishes to `market.bars.v1`. Higher intervals (5m, 15m, 1h, 1d) are derived in PostgreSQL. `quote-cache` keeps the latest prices in Redis.
+- **Terminal.Api** is a modular monolith: Identity, MarketRead, Workspace, PaperTrading, Alerts. Each module has its own `DbContext` and its own PostgreSQL schema (`identity`, `market`, `workspace`, `paper`, `alerts`). Modules never touch each other's tables; they talk through `Terminal.Contracts`.
+- **Delivery guarantees:** order and alert events are published through an outbox, and consumers drop duplicates with an inbox. Messages that cannot be processed go to `dlq.v1`. If Redis, Kafka or PostgreSQL is unreachable, the API returns `503` with `Retry-After`.
+- **The browser** fetches server data with TanStack Query and listens to live prices over SignalR (MessagePack). Price updates are not written to React state; they go straight to the chart series and row subscriptions, and screen updates are batched with `requestAnimationFrame`.
 
-## Teknolojiler
+## Tech stack
 
-| Katman | Kullanılanlar |
+| Layer | Used |
 |---|---|
 | Backend | .NET 10, ASP.NET Core, EF Core 10 (Npgsql), SignalR (MessagePack), NodaTime |
-| Mesajlaşma ve önbellek | Apache Kafka 4.4 (KRaft, Confluent.Kafka), Redis 8.12 (StackExchange.Redis) |
-| Veritabanı | PostgreSQL 18.4 |
-| Frontend | React 19, TypeScript 6, Vite 8, TanStack Query ve Virtual, Zustand, zod, Dockview, Lightweight Charts 5 |
-| Gözlemlenebilirlik | OpenTelemetry, Prometheus, Jaeger, Grafana |
-| Test | xUnit v3, Shouldly, Testcontainers, Vitest, Playwright, k6 |
+| Messaging and cache | Apache Kafka 4.4 (KRaft, Confluent.Kafka), Redis 8.12 (StackExchange.Redis) |
+| Database | PostgreSQL 18.4 |
+| Frontend | React 19, TypeScript 6, Vite 8, TanStack Query and Virtual, Zustand, zod, Dockview, Lightweight Charts 5 |
+| Observability | OpenTelemetry, Prometheus, Jaeger, Grafana |
+| Testing | xUnit v3, Shouldly, Testcontainers, Vitest, Playwright, k6 |
 
-Paket sürümleri sabittir: NuGet için `Directory.Packages.props` ve `packages.lock.json`, web için `apps/web/pnpm-lock.yaml`. Docker imajları sabit etiketlidir.
+Package versions are pinned: `Directory.Packages.props` and `packages.lock.json` for NuGet, `apps/web/pnpm-lock.yaml` for the web app. Docker images use pinned tags.
 
-## Proje yapısı
+## Project structure
 
 ```text
 .
-├── apps/web/                 React uygulaması (Vite), Playwright testleri (e2e/)
+├── apps/web/                 React app (Vite), Playwright tests (e2e/)
 ├── src/
-│   ├── Terminal.Api/         HTTP API, SignalR hub'ları, yönetim komutları
-│   ├── Terminal.MarketWorker/ Sentetik piyasa, sağlayıcı adaptörleri, mum üretici
-│   ├── Terminal.Contracts/   Modüller arası sözleşmeler ve olaylar
-│   ├── Terminal.Hosting/     Ortak altyapı: Kafka, Redis, PostgreSQL, telemetri, sağlık
+│   ├── Terminal.Api/         HTTP API, SignalR hubs, admin commands
+│   ├── Terminal.MarketWorker/ Synthetic market, provider adapters, candle builder
+│   ├── Terminal.Contracts/   Contracts and events shared between modules
+│   ├── Terminal.Hosting/     Shared infrastructure: Kafka, Redis, PostgreSQL, telemetry, health
 │   └── Terminal.Modules.*/   Identity, MarketRead, Workspace, PaperTrading, Alerts
 ├── tests/
-│   ├── Terminal.UnitTests/         Saf iş kuralları
-│   ├── Terminal.IntegrationTests/  Gerçek PostgreSQL, Kafka, Redis (Testcontainers)
-│   ├── Terminal.LoadSmoke/         C# duman yük aracı
-│   └── load/                       k6 yük senaryoları
+│   ├── Terminal.UnitTests/         Pure business rules
+│   ├── Terminal.IntegrationTests/  Real PostgreSQL, Kafka, Redis (Testcontainers)
+│   ├── Terminal.LoadSmoke/         C# smoke load tool
+│   └── load/                       k6 load scenarios
 ├── infra/
-│   ├── messaging/            Kafka ve Redis (Compose), boş port bulucu
-│   ├── compose.yaml          Docker PostgreSQL ve isteğe bağlı tam uygulama
-│   └── observability/        Collector, Prometheus, Jaeger, Grafana panoları
-└── .github/workflows/ci.yml  Build, test, E2E ve güvenlik taramaları
+│   ├── messaging/            Kafka and Redis (Compose), free port finder
+│   ├── compose.yaml          Docker PostgreSQL and the optional full app
+│   └── observability/        Collector, Prometheus, Jaeger, Grafana dashboards
+└── .github/workflows/ci.yml  Build, test, E2E and security scans
 ```
 
-## Başlarken
+## Getting started
 
-### Gereksinimler
+### Requirements
 
-- .NET SDK 10.0.301 veya üstü
-- Node.js 24 ve pnpm 11 (`corepack enable` yeterli)
-- Docker Desktop ya da Docker Engine ve Compose v2
-- PostgreSQL 18: yerel kurulum ya da `infra/compose.yaml` içindeki Docker PostgreSQL
+- .NET SDK 10.0.301 or later
+- Node.js 24 and pnpm 11 (`corepack enable` is enough)
+- Docker Desktop, or Docker Engine with Compose v2
+- PostgreSQL 18: a local install or the Docker PostgreSQL in `infra/compose.yaml`
 
-### 1. Ortam dosyası
+### 1. Environment file
 
-Bütün portlar ve sırlar repo kökündeki tek bir `.env` dosyasındadır. Bu dosya git'e ve Docker imajlarına girmez.
+All ports and secrets live in a single `.env` file at the repository root. This file never goes into git or Docker images.
 
 ```powershell
 cp .env.example .env
 ```
 
-`Database__ConnectionString` değerini kendi PostgreSQL'ine göre doldur. Varsayılan `Market__Mode=synthetic` ile hiçbir sağlayıcı anahtarı gerekmez.
+Fill in `Database__ConnectionString` for your PostgreSQL. With the default `Market__Mode=synthetic`, no provider key is needed.
 
-### 2. Altyapı
+### 2. Infrastructure
 
 ```powershell
-# Boş portları seçip .env'e yazar (Linux/macOS: bash infra/messaging/scripts/find-free-ports.sh)
+# Picks free ports and writes them to .env (Linux/macOS: bash infra/messaging/scripts/find-free-ports.sh)
 powershell -ExecutionPolicy Bypass -File infra/messaging/scripts/find-free-ports.ps1
 
-# Kafka ve Redis
+# Kafka and Redis
 docker compose --env-file .env -f infra/messaging/compose.yaml up -d
 
-# İsteğe bağlı: yerel PostgreSQL yerine Docker PostgreSQL
+# Optional: Docker PostgreSQL instead of a local one
 docker compose --env-file .env -f infra/compose.yaml up -d
 ```
 
-### 3. Veritabanı
+### 3. Database
 
 ```powershell
 dotnet tool restore
 dotnet build
-dotnet run --no-build --project src/Terminal.Api -- migrate   # bütün modüllerin şemaları
-dotnet run --no-build --project src/Terminal.Api -- seed      # enstrüman kataloğu
+dotnet run --no-build --project src/Terminal.Api -- migrate   # schemas for every module
+dotnet run --no-build --project src/Terminal.Api -- seed      # instrument catalog
 ```
 
-İki komut da tekrar çalıştırılabilir; ikinci çalıştırma hiçbir şeyi değiştirmez.
+Both commands can be run again; a second run changes nothing.
 
-### 4. Uygulamayı çalıştır
+### 4. Run the app
 
-API, geliştirmede ASP.NET Core geliştirme sertifikasıyla HTTPS çalışır çünkü oturum çerezleri her zaman `Secure`'dur. Sertifika yoksa bir kez oluştur:
+In development the API runs over HTTPS with the ASP.NET Core development certificate, because session cookies are always `Secure`. If you have no certificate, create one once:
 
 ```powershell
 dotnet dev-certs https --trust
 ```
 
-Sonra üç ayrı terminalde:
+Then, in three separate terminals:
 
 ```powershell
-dotnet run --no-build --project src/Terminal.MarketWorker   # sentetik piyasa, http://localhost:5190
+dotnet run --no-build --project src/Terminal.MarketWorker   # synthetic market, http://localhost:5190
 dotnet run --no-build --project src/Terminal.Api            # API, https://localhost:5081
 pnpm --dir apps/web install
 pnpm --dir apps/web dev                                     # http://localhost:5173
 ```
 
-Tarayıcıda **http://localhost:5173** adresini aç ve bir hesap oluştur. Vite, `/api` ve `/hubs` isteklerini API'ye yönlendirir; tarayıcı tek bir adres görür.
+Open **http://localhost:5173** in the browser and create an account. Vite forwards `/api` and `/hubs` requests to the API, so the browser sees a single origin.
 
-> API ile worker'ı aynı anda `dotnet run` (derlemeli) ile başlatma: ikisi ortak projeleri aynı anda derlemeye çalışır ve dosya kilidi hatası alırsın. Önce bir kez `dotnet build`, sonra `--no-build`.
+> Don't start the API and the worker with `dotnet run` (with a build) at the same time: both try to build the shared projects at once and you get a file lock error. Run `dotnet build` once first, then use `--no-build`.
 
-### Her şeyi Docker'da çalıştırmak
+### Running everything in Docker
 
 ```powershell
 docker compose --env-file .env -f infra/compose.yaml --profile app up -d --build
@@ -188,146 +188,146 @@ docker compose --env-file .env -f infra/compose.yaml --profile app run --rm api 
 docker compose --env-file .env -f infra/compose.yaml --profile app run --rm api seed
 ```
 
-Uygulama **http://localhost:18080** adresinde açılır. Docker'daki uygulama kendi PostgreSQL'ini kullanır; yerelde açtığın hesaplar orada yoktur. Container yeniden oluşturulduğunda oturumlar düşer.
+The app opens at **http://localhost:18080**. The app in Docker uses its own PostgreSQL, so accounts you created locally don't exist there. Sessions are lost when the container is recreated.
 
-Docker'daki uygulamayı ve yerel `dotnet run`'ı **aynı anda çalıştırma.** İkisi aynı Kafka'yı paylaşır ama farklı veritabanlarına bağlıdır; iki sentetik piyasa birbirinin hisselerini tanımaz. Yerele geçmeden önce:
+**Don't run the app in Docker and a local `dotnet run` at the same time.** They share the same Kafka but connect to different databases, so the two synthetic markets don't recognize each other's stocks. Before switching to local:
 
 ```powershell
 docker compose --env-file .env -f infra/compose.yaml --profile app stop api market-worker web
 ```
 
-## Canlı piyasa verisi
+## Live market data
 
-Canlı mod yalnızca `.env` üzerinden açılır. Anahtarlar koda, `appsettings*.json` dosyalarına ya da loglara girmez.
+Live mode is turned on only through `.env`. Keys never go into code, `appsettings*.json` files or logs.
 
 ```dotenv
 Market__Mode=live
-Market__Bist__Provider=apinoktam      # ya da synthetic
-Market__Us__Provider=alpaca           # ya da synthetic
-Apinoktam__AutoPolling=false          # true: worker BIST'i kendi aralığıyla yeniler (bütçe harcar)
+Market__Bist__Provider=apinoktam      # or synthetic
+Market__Us__Provider=alpaca           # or synthetic
+Apinoktam__AutoPolling=false          # true: the worker refreshes BIST on its own schedule (spends budget)
 Apinoktam__ApiKey=
 Alpaca__KeyId=
 Alpaca__SecretKey=
 ```
 
-- Sağlayıcı anahtarlarını yalnızca worker okur; API süreci bunları hiç yüklemez.
-- Her sağlayıcıya yapılan her HTTP isteği, toplam 500 isteklik bütçeden düşer ve bu sayaç kendiliğinden sıfırlanmaz. Alpaca'nın canlı IEX akışı bütçeden düşmez.
-- BIST verisi yalnızca yöneticinin "Şimdi yenile" komutuyla, ABD geçmişi yalnızca grafikteki "Eksik geçmişi yükle" ile çekilir.
+- Only the worker reads provider keys; the API process never loads them.
+- Every HTTP request to a provider counts against a total budget of 500 requests, and this counter never resets by itself. Alpaca's live IEX stream does not count against the budget.
+- BIST data is fetched only through an admin's "Şimdi yenile" (Refresh now) command, and US history only through "Eksik geçmişi yükle" (Load missing history) on the chart.
 
-## Yönetim komutları
+## Admin commands
 
 ```powershell
 dotnet run --project src/Terminal.Api -- migrate
 dotnet run --project src/Terminal.Api -- seed
-dotnet run --project src/Terminal.Api -- reconcile                                  # sanal hesap mutabakatı, salt okunur; uyuşmazlıkta çıkış kodu 2
-dotnet run --project src/Terminal.Api -- grant-admin --email kisi@ornek.com         # yönetici rolü, sonraki girişte geçerli
-dotnet run --project src/Terminal.Api -- budget set --provider alpaca --limit 600   # sağlayıcı bütçesini değiştirmenin tek yolu
-dotnet run --project src/Terminal.Api -- provider reset --provider apinoktam        # engellenmiş sağlayıcı durumunu temizler
+dotnet run --project src/Terminal.Api -- reconcile                                  # paper account reconciliation, read-only; exit code 2 on a mismatch
+dotnet run --project src/Terminal.Api -- grant-admin --email person@example.com     # admin role, effective from the next sign-in
+dotnet run --project src/Terminal.Api -- budget set --provider alpaca --limit 600   # the only way to change a provider budget
+dotnet run --project src/Terminal.Api -- provider reset --provider apinoktam        # clears a blocked provider state
 ```
 
-Yeni bir migration için (örnek: Identity modülü):
+For a new migration (example: the Identity module):
 
 ```powershell
-dotnet ef migrations add <Ad> --project src/Terminal.Modules.Identity --startup-project src/Terminal.Api --context IdentityDb --output-dir Migrations
+dotnet ef migrations add <Name> --project src/Terminal.Modules.Identity --startup-project src/Terminal.Api --context IdentityDb --output-dir Migrations
 ```
 
-Diğer bağlamlar: `MarketReadDb`, `WorkspaceDb`, `PaperDb`, `AlertsDb`.
+Other contexts: `MarketReadDb`, `WorkspaceDb`, `PaperDb`, `AlertsDb`.
 
-## Testler
+## Tests
 
 ```powershell
-dotnet test                                   # birim ve entegrasyon testleri (Docker gerekir)
-dotnet test --project tests/Terminal.UnitTests  # yalnızca birim testleri
+dotnet test                                   # unit and integration tests (requires Docker)
+dotnet test --project tests/Terminal.UnitTests  # unit tests only
 
 pnpm --dir apps/web lint
 pnpm --dir apps/web test                      # Vitest
 pnpm --dir apps/web build
-pnpm --dir apps/web scan:bundle               # derlenmiş pakette sağlayıcı anahtarı ya da başlık adı olmadığını doğrular
+pnpm --dir apps/web scan:bundle               # checks the built bundle contains no provider key or header name
 
-pnpm --dir apps/web exec playwright install chromium   # bir kez
-pnpm --dir apps/web e2e                       # worker, API ve Vite'ı kendisi başlatır
+pnpm --dir apps/web exec playwright install chromium   # once
+pnpm --dir apps/web e2e                       # starts the worker, API and Vite itself
 ```
 
-- Entegrasyon testleri Testcontainers ile gerçek PostgreSQL, Kafka ve Redis kurar. Kesinti testleri bu servisleri test sırasında duraklatıp yeniden başlatır.
-- Hiçbir test dış sağlayıcıya istek atmaz; adaptör testleri sahte HTTP yanıtları ve kayıtlı örnek veriyle çalışır.
-- E2E, 5081 ve 5173'te açık bir geliştirme oturumu varsa onu kullanır. Yan yana ikinci bir yığın için: `E2E_API_URL=https://localhost:5181 E2E_WEB_PORT=5174 E2E_WORKER_URL=http://localhost:5190 pnpm --dir apps/web e2e`.
+- Integration tests start real PostgreSQL, Kafka and Redis with Testcontainers. Outage tests pause and restart these services during the test.
+- No test sends a request to an external provider; adapter tests run against fake HTTP responses and recorded sample data.
+- E2E reuses a development session already running on 5081 and 5173. For a second stack side by side: `E2E_API_URL=https://localhost:5181 E2E_WEB_PORT=5174 E2E_WORKER_URL=http://localhost:5190 pnpm --dir apps/web e2e`.
 
-### Yük testleri
+### Load tests
 
-k6 senaryoları `tests/load` altındadır ve yalnızca sentetik modda çalışır. API, giriş hız sınırı yükseltilerek başlatılmalıdır (`RateLimiting__Auth__PermitsPerMinute=10000`) çünkü bütün sanal kullanıcılar tek IP'den gelir. Sanal kullanıcıların parolası `.env` içindeki `LOAD_PASSWORD` değeridir.
+The k6 scenarios live under `tests/load` and run in synthetic mode only. Start the API with a raised sign-in rate limit (`RateLimiting__Auth__PermitsPerMinute=10000`), because all virtual users come from a single IP. The virtual users' password is the `LOAD_PASSWORD` value in `.env`.
 
 ```powershell
 $env:LOAD_PASSWORD = (Select-String '^LOAD_PASSWORD=' .env).Line.Split('=', 2)[1]
-docker run --rm -e LOAD_PASSWORD -v "${PWD}/tests/load:/scripts:ro" grafana/k6:2.3.0 run /scripts/fanout.js            # çok sayıda canlı bağlantı
-docker run --rm -e LOAD_PASSWORD -e ORDERS=1 -v "${PWD}/tests/load:/scripts:ro" grafana/k6:2.3.0 run /scripts/fanout.js # bağlantılar ve emir yükü
-docker run --rm -e LOAD_PASSWORD -v "${PWD}/tests/load:/scripts:ro" grafana/k6:2.3.0 run /scripts/bars-burst.js         # aynı anda grafik açılışı
-docker run --rm -e LOAD_PASSWORD -v "${PWD}/tests/load:/scripts:ro" grafana/k6:2.3.0 run /scripts/reconnect-storm.js    # toplu yeniden bağlanma
+docker run --rm -e LOAD_PASSWORD -v "${PWD}/tests/load:/scripts:ro" grafana/k6:2.3.0 run /scripts/fanout.js            # many live connections
+docker run --rm -e LOAD_PASSWORD -e ORDERS=1 -v "${PWD}/tests/load:/scripts:ro" grafana/k6:2.3.0 run /scripts/fanout.js # connections plus order load
+docker run --rm -e LOAD_PASSWORD -v "${PWD}/tests/load:/scripts:ro" grafana/k6:2.3.0 run /scripts/bars-burst.js         # many charts opening at once
+docker run --rm -e LOAD_PASSWORD -v "${PWD}/tests/load:/scripts:ro" grafana/k6:2.3.0 run /scripts/reconnect-storm.js    # mass reconnect
 ```
 
-Boyutlar `CONNECTIONS`, `USERS`, `SYMBOLS`, `RAMP_S`, `HOLD_S` ortam değişkenleriyle küçültülebilir.
+Sizes can be scaled down with the `CONNECTIONS`, `USERS`, `SYMBOLS`, `RAMP_S` and `HOLD_S` environment variables.
 
-### Sürekli entegrasyon
+### Continuous integration
 
-`.github/workflows/ci.yml` her push ve pull request'te dört iş çalıştırır:
+`.github/workflows/ci.yml` runs four jobs on every push and pull request:
 
-- **backend:** derleme (uyarılar hata sayılır), birim ve entegrasyon testleri
-- **frontend:** lint, tip kontrolü, Vitest, derleme
-- **e2e:** Docker'da altyapı ile Playwright; sonunda dış sağlayıcıya hiç istek atılmadığı doğrulanır
-- **security:** gitleaks, bağımlılık açığı taraması, paket anahtar taraması, aracı kurum adresi taraması
+- **backend:** build (warnings are errors), unit and integration tests
+- **frontend:** lint, type check, Vitest, build
+- **e2e:** Playwright against infrastructure in Docker; at the end it verifies that no request reached an external provider
+- **security:** gitleaks, dependency vulnerability scan, bundle key scan, brokerage host scan
 
-CI'da sağlayıcı anahtarı tanımlı değildir ve sentetik mod zorunludur. Yük testleri yalnızca elle tetiklenir.
+No provider key is defined in CI and synthetic mode is enforced. Load tests run only when triggered by hand.
 
-## Gözlemlenebilirlik
+## Observability
 
 ```powershell
 docker compose --env-file .env -f infra/observability/compose.yaml up -d
 ```
 
-`.env` içinde `Telemetry__OtlpEndpoint=http://127.0.0.1:14317` tanımlıysa API ve worker iz (trace) ve metrik gönderir; boşsa telemetri kapalıdır.
+If `Telemetry__OtlpEndpoint=http://127.0.0.1:14317` is set in `.env`, the API and the worker send traces and metrics; if it is empty, telemetry is off.
 
-- **Grafana** (http://localhost:13000): beş hazır pano: Piyasa akışı, Emir ve hesap, Altyapı, Sağlayıcılar, SignalR.
-- **Jaeger** (http://localhost:16686): bir emrin uçtan uca izi; HTTP isteği, PostgreSQL sorguları, Kafka'ya yayın ve SignalR ile hesaba gönderim tek iz içinde görünür.
-- **Prometheus** (http://localhost:19090): fiyat gecikmesi, emir kabul süresi, Kafka tüketici gecikmesi, outbox yaşı, SignalR bağlantıları.
+- **Grafana** (http://localhost:13000): five ready-made dashboards: market feed, orders and accounts, infrastructure, providers, SignalR.
+- **Jaeger** (http://localhost:16686): an order's end-to-end trace; the HTTP request, PostgreSQL queries, the Kafka publish and the SignalR push to the account all appear in a single trace.
+- **Prometheus** (http://localhost:19090): price latency, order accept duration, Kafka consumer lag, outbox age, SignalR connections.
 
-Kafka ve Redis'i tarayıcıdan izlemek için `--profile tools` ile Kafka UI (http://localhost:18081) ve RedisInsight (http://localhost:15540) açılır:
+To inspect Kafka and Redis in the browser, `--profile tools` starts Kafka UI (http://localhost:18081) and RedisInsight (http://localhost:15540):
 
 ```powershell
 docker compose --env-file .env -f infra/messaging/compose.yaml --profile tools up -d
 ```
 
-## Portlar
+## Ports
 
-| Servis | Varsayılan adres |
+| Service | Default address |
 |---|---|
 | Web (Vite) | http://localhost:5173 |
 | API | https://localhost:5081 |
-| Worker sağlık | http://localhost:5190/health/ready |
-| Docker'daki tam uygulama | http://localhost:18080 |
+| Worker health | http://localhost:5190/health/ready |
+| Full app in Docker | http://localhost:18080 |
 | Kafka / Redis / Docker PostgreSQL | 127.0.0.1:29092 / 16379 / 15432 |
 | Grafana / Prometheus / Jaeger | 13000 / 19090 / 16686 |
 | Kafka UI / RedisInsight | 18081 / 15540 |
 
-Altyapı portları yalnızca 127.0.0.1'e açılır. Port script'i farklı bir port seçtiyse gerçek değerler `.env` içindedir.
+Infrastructure ports are bound to 127.0.0.1 only. If the port script picked a different port, the actual values are in `.env`.
 
-Sağlık uçları: `GET /health/live` süreç ayakta mı; `GET /health/ready` PostgreSQL, Redis ve Kafka erişilebilir mi (worker için ayrıca son 30 saniyede fiyat üretilmiş mi). Sağlık uçları dış sağlayıcıyı asla çağırmaz.
+Health endpoints: `GET /health/live` reports whether the process is up; `GET /health/ready` reports whether PostgreSQL, Redis and Kafka are reachable (and, for the worker, whether a price was produced in the last 30 seconds). Health endpoints never call an external provider.
 
-## Güvenlik
+## Security
 
-- Sırlar yalnızca ortam değişkenlerinden ya da git'e girmeyen `.env`'den okunur. `.env.example` yalnızca boş değerler içerir.
-- Loglarda `Authorization`, `Cookie`, `x-api-key`, `APCA-API-KEY-ID` ve `APCA-API-SECRET-KEY` başlıkları maskelenir; bunun testi vardır.
-- Dışarıya giden HTTP istekleri yalnızca izin listesindeki piyasa verisi adreslerine gidebilir: `data.alpaca.markets`, `stream.data.alpaca.markets`, `api.apinoktam.erenozdemir.com.tr`.
-- Tarayıcı paketi her derlemeden sonra anahtar kalıplarına karşı taranır.
+- Secrets are read only from environment variables or from `.env`, which stays out of git. `.env.example` contains empty values only.
+- The `Authorization`, `Cookie`, `x-api-key`, `APCA-API-KEY-ID` and `APCA-API-SECRET-KEY` headers are masked in logs, and a test covers this.
+- Outbound HTTP requests may only go to the allowlisted market data hosts: `data.alpaca.markets`, `stream.data.alpaca.markets`, `api.apinoktam.erenozdemir.com.tr`.
+- The browser bundle is scanned for key patterns after every build.
 
-## Sorun giderme
+## Troubleshooting
 
-| Belirti | Sebep ve çözüm |
+| Symptom | Cause and fix |
 |---|---|
-| `Port 5173 is already in use` | Önceki bir Vite hâlâ açık. Onu kapat ya da açık olanı kullan. |
-| `The process cannot access the file ... because it is being used by another process` | İki `dotnet run` aynı anda derlemeye çalışıyor ya da çalışan bir uygulama DLL'leri tutuyor. Önce `dotnet build`, sonra `--no-build`. |
-| Worker logunda çok sayıda `unknown instrument` | Başka bir veritabanına bağlı ikinci bir worker (çoğunlukla Docker'daki uygulama) aynı Kafka'ya yazıyor. Birini durdur. |
-| `1/1 brokers are down`, `new leader not found in cache` | Kafka'ya ulaşılamıyor. Kafka container'ının ayakta olduğunu kontrol et; Docker'a ayrılan işlemci ya da bellek yetersizse Kafka bir süre yanıt veremeyebilir. Worker, Kafka dönünce kendiliğinden bağlanır. |
+| `Port 5173 is already in use` | An earlier Vite is still running. Close it or use the one that is open. |
+| `The process cannot access the file ... because it is being used by another process` | Two `dotnet run` commands are building at the same time, or a running app holds the DLLs. Run `dotnet build` first, then use `--no-build`. |
+| Many `unknown instrument` entries in the worker log | A second worker connected to another database (usually the app in Docker) is writing to the same Kafka. Stop one of them. |
+| `1/1 brokers are down`, `new leader not found in cache` | Kafka is unreachable. Check that the Kafka container is up; if Docker has too little CPU or memory, Kafka may not respond for a while. The worker reconnects on its own once Kafka is back. |
 
-## Bilinen sınırlar
+## Known limitations
 
-- Yük testlerinde hedeflenen 2.000 eşzamanlı canlı bağlantı sürdürülemedi; senaryolar 1.000 bağlantıyla koşuldu. Yoğun fiyat yayını emir kabul süresini uzatıyor ve aynı anda çok sayıda grafik açılışında bazı istekler kayboluyor.
-- apinoktam yanıtlarına ilişkin bazı varsayımlar (kredi bittiğinde dönen durum kodu, sembol biçimi) gerçek bir yanıtla henüz doğrulanmadı.
+- The load tests could not sustain the target of 2,000 concurrent live connections; the scenarios were run with 1,000 connections. Heavy price broadcasting lengthens order accept time, and some requests are lost when many charts open at once.
+- Some assumptions about apinoktam responses (the status code returned when credits run out, the symbol format) have not yet been checked against a real response.
