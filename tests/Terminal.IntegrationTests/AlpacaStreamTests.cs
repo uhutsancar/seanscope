@@ -93,7 +93,14 @@ public sealed class AlpacaStreamTests(ApiFixture api) : IAsyncLifetime
         var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         await Redis().SortedSetAddAsync(RedisKeys.UsDemand, ids.Select(id => new SortedSetEntry(id.ToString(), now)).ToArray());
         await Until(() => stream.Subscribed.Count == 30);
-        var live = (await Redis().SetMembersAsync(RedisKeys.LiveSymbols(Feeds.AlpacaIex))).Select(m => Guid.Parse(m.ToString())).ToHashSet();
+
+        // The worker publishes its live set to Redis only after the upstream subscribe went out: wait for it as well.
+        HashSet<Guid> live = [];
+        await Until(async () =>
+        {
+            live = (await Redis().SetMembersAsync(RedisKeys.LiveSymbols(Feeds.AlpacaIex))).Select(m => Guid.Parse(m.ToString())).ToHashSet();
+            return live.Count == 30;
+        });
         var left = ids.Single(id => !live.Contains(id));
 
         await Until(async () => (await watchers[0].InvokeAsync<SubscribeResult>("Subscribe", left, Quote, null, Ct)).Status == DataStatus.LiveLimit);

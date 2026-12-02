@@ -112,8 +112,7 @@ Package versions are pinned: `Directory.Packages.props` and `packages.lock.json`
 ├── infra/
 │   ├── messaging/            Kafka and Redis (Compose), free port finder
 │   ├── compose.yaml          Docker PostgreSQL and the optional full app
-│   └── observability/        Collector, Prometheus, Jaeger, Grafana dashboards
-└── .github/workflows/ci.yml  Build, test, E2E and security scans
+    └── observability/        Collector, Prometheus, Jaeger, Grafana dashboards
 ```
 
 ## Getting started
@@ -266,17 +265,6 @@ docker run --rm -e LOAD_PASSWORD -v "${PWD}/tests/load:/scripts:ro" grafana/k6:2
 
 Sizes can be scaled down with the `CONNECTIONS`, `USERS`, `SYMBOLS`, `RAMP_S` and `HOLD_S` environment variables.
 
-### Continuous integration
-
-`.github/workflows/ci.yml` runs four jobs on every push and pull request:
-
-- **backend:** build (warnings are errors), unit and integration tests
-- **frontend:** lint, type check, Vitest, build
-- **e2e:** Playwright against infrastructure in Docker; at the end it verifies that no request reached an external provider
-- **security:** gitleaks, dependency vulnerability scan, bundle key scan, brokerage host scan
-
-No provider key is defined in CI and synthetic mode is enforced. Load tests run only when triggered by hand.
-
 ## Observability
 
 ```powershell
@@ -316,7 +304,7 @@ Health endpoints: `GET /health/live` reports whether the process is up; `GET /he
 - Secrets are read only from environment variables or from `.env`, which stays out of git. `.env.example` contains empty values only.
 - The `Authorization`, `Cookie`, `x-api-key`, `APCA-API-KEY-ID` and `APCA-API-SECRET-KEY` headers are masked in logs, and a test covers this.
 - Outbound HTTP requests may only go to the allowlisted market data hosts: `data.alpaca.markets`, `stream.data.alpaca.markets`, `api.apinoktam.erenozdemir.com.tr`.
-- The browser bundle is scanned for key patterns after every build.
+- `pnpm --dir apps/web scan:bundle` scans the built browser bundle for key patterns.
 
 ## Troubleshooting
 
