@@ -23,6 +23,8 @@ internal sealed partial class AccountFanout(
 {
     private static readonly TimeSpan PollTimeout = TimeSpan.FromMilliseconds(100);
 
+    private readonly string groupId = KafkaSetup.InstanceGroupId("api-account-fanout");
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         await Task.Yield();
@@ -31,7 +33,6 @@ internal sealed partial class AccountFanout(
 
     private async Task ConsumeAsync(CancellationToken stoppingToken)
     {
-        var groupId = $"api-account-fanout-{Environment.MachineName}-{Environment.ProcessId}";
         using var consumer = new ConsumerBuilder<string, byte[]>(KafkaSetup.ConsumerConfig(kafka.Value, groupId, AutoOffsetReset.Latest)).Build();
         consumer.Subscribe(PaperTopics.Orders);
         try

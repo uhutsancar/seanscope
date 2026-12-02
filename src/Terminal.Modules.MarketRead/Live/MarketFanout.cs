@@ -12,7 +12,7 @@ using Terminal.Modules.MarketRead.MarketData;
 namespace Terminal.Modules.MarketRead.Live;
 
 /// <summary>
-/// plan-03 §5 fan-out. Each API instance reads quotes and bars with a group of its own (api-fanout-{machine}-{pid},
+/// plan-03 §5 fan-out. Each API instance reads quotes and bars with a group of its own (api-fanout-{machine}-{pid}-{instance},
 /// latest offset) and forwards only what its own connections watch. Updates are conflated per symbol and channel to
 /// one every 250 ms; bar closes and revisions skip the window and go out at once.
 /// </summary>
@@ -29,6 +29,7 @@ internal sealed class MarketFanout(
     private static readonly TimeSpan PollTimeout = TimeSpan.FromMilliseconds(50);
     private static readonly TimeSpan PreviousCloseTtl = TimeSpan.FromMinutes(1);
 
+    private readonly string groupId = KafkaSetup.InstanceGroupId("api-fanout");
     private readonly Dictionary<string, MarketEvent> pendingQuotes = [];
     private readonly Dictionary<string, BarEvent> pendingBars = [];
     private readonly Dictionary<Guid, (decimal? Close, DateTimeOffset At)> previousCloses = [];
@@ -44,7 +45,6 @@ internal sealed class MarketFanout(
         // A restarted run starts at the latest offset; clients learn of the gap through resync.
         pendingQuotes.Clear();
         pendingBars.Clear();
-        var groupId = $"api-fanout-{Environment.MachineName}-{Environment.ProcessId}";
         using var consumer = new ConsumerBuilder<string, byte[]>(KafkaSetup.ConsumerConfig(kafka.Value, groupId, AutoOffsetReset.Latest)).Build();
         consumer.Subscribe([MarketTopics.Quotes, MarketTopics.Bars, MarketTopics.Snapshots]);
         var lastFlush = time.GetUtcNow();

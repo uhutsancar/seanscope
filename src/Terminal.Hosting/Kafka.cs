@@ -60,6 +60,14 @@ public static partial class KafkaSetup
         MessageMaxBytes = MarketTopics.MaxMessageBytes,
     };
 
+    /// <summary>
+    /// A consumer group for one host instance, for broadcast readers that must each see every event. Machine and
+    /// process alone are not enough: two hosts in one process (the integration tests start several) would share the
+    /// group, split the partitions, and one host would signal events its own clients never receive.
+    /// </summary>
+    public static string InstanceGroupId(string prefix) =>
+        $"{prefix}-{Environment.MachineName}-{Environment.ProcessId}-{Guid.NewGuid():N}";
+
     public static ConsumerConfig ConsumerConfig(KafkaOptions options, string groupId, AutoOffsetReset offsetReset) => new()
     {
         BootstrapServers = options.BootstrapServers,

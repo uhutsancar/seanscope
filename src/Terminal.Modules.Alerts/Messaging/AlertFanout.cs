@@ -34,6 +34,8 @@ internal sealed partial class AlertFanout(
 {
     private static readonly TimeSpan PollTimeout = TimeSpan.FromMilliseconds(100);
 
+    private readonly string groupId = KafkaSetup.InstanceGroupId("api-alert-fanout");
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         await Task.Yield();
@@ -42,7 +44,6 @@ internal sealed partial class AlertFanout(
 
     private async Task ConsumeAsync(CancellationToken stoppingToken)
     {
-        var groupId = $"api-alert-fanout-{Environment.MachineName}-{Environment.ProcessId}";
         using var consumer = new ConsumerBuilder<string, byte[]>(KafkaSetup.ConsumerConfig(kafka.Value, groupId, AutoOffsetReset.Latest)).Build();
         consumer.Subscribe(AlertTopics.Triggered);
         try
