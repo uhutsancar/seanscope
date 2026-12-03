@@ -66,6 +66,21 @@ internal sealed class BackfillRun
     public string? Detail { get; init; }
 }
 
+/// <summary>
+/// One accepted "load missing history" request of a user. The API reserves the request's estimate when it accepts
+/// it, so quota checks count work still queued or running; the worker that runs it records what it really spent.
+/// </summary>
+internal sealed class UserBackfillRequest
+{
+    public Guid CommandId { get; init; }
+    public Guid UserId { get; init; }
+    public DateTimeOffset RequestedAt { get; init; }
+    public int ReservedRequests { get; init; }
+
+    /// <summary>Provider requests the run spent; null until a worker has run it.</summary>
+    public int? UsedRequests { get; init; }
+}
+
 /// <summary>Apinoktam snapshots kept as a sampled price line, never as candles.</summary>
 internal sealed class PriceSample
 {
@@ -141,6 +156,20 @@ internal static class ProviderTables
             run.Property(r => r.Status).HasMaxLength(StatusMaxLength);
             run.Property(r => r.Detail).HasMaxLength(DetailMaxLength);
             run.HasIndex(r => r.StartedAt);
+        });
+
+        modelBuilder.Entity<UserBackfillRequest>(request =>
+        {
+            request.ToTable("user_backfill_requests", table =>
+            {
+                table.HasCheckConstraint("ck_user_backfill_requests_reserved", "reserved_requests > 0");
+                table.HasCheckConstraint("ck_user_backfill_requests_used", "used_requests IS NULL OR used_requests >= 0");
+            });
+            request.HasKey(r => r.CommandId);
+            request.Property(r => r.CommandId).ValueGeneratedNever();
+            // The window sums: one user's, and everyone's (which also finds the rows old enough to delete).
+            request.HasIndex(r => new { r.UserId, r.RequestedAt });
+            request.HasIndex(r => r.RequestedAt);
         });
 
         modelBuilder.Entity<PriceSample>(sample =>

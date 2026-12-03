@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 using Terminal.Contracts.Identity;
 
@@ -19,8 +20,9 @@ public static class IdentityModule
     internal static readonly TimeSpan LockoutDuration = TimeSpan.FromMinutes(15);
 
     /// <summary>
-    /// How long a cookie is trusted before its security stamp is compared with the user's again (default 30 minutes).
-    /// Logout renews the stamp, so this is how long a copied cookie keeps working after its owner signed out.
+    /// How long a cookie is trusted before its security stamp and session are checked against the database again
+    /// (default 30 minutes). This is how long a copied cookie keeps working after its owner signed out, on this
+    /// device (the session ends) or everywhere (the stamp is renewed). /api/me checks at once, whatever the age.
     /// </summary>
     internal static readonly TimeSpan StampValidationInterval = TimeSpan.FromMinutes(1);
 
@@ -59,7 +61,11 @@ public static class IdentityModule
             options.ValidationInterval = StampValidationInterval;
             // The cookie's issue time comes from the injected clock, so the age it is compared with must too.
             options.TimeProvider = time;
+            options.OnRefreshingPrincipal = SessionIds.CarryOver;
         });
+        services.AddScoped<SessionStore>();
+        // In place of the stock validator AddSignInManager registered: the stamp check also refuses ended sessions.
+        services.Replace(ServiceDescriptor.Scoped<ISecurityStampValidator, SessionStampValidator>());
 
         services
             .AddAuthentication(IdentityConstants.ApplicationScheme)
@@ -74,8 +80,8 @@ public static class IdentityModule
     }
 
     /// <summary>
-    /// Closes hub connections whose session ended after they opened (logout elsewhere, a deleted user). Every
-    /// instance that serves the hubs needs it: the connections it checks are its own.
+    /// Closes hub connections whose session ended after they opened (signed out, signed out everywhere, a deleted
+    /// user). Every instance that serves the hubs needs it: the connections it checks are its own.
     /// </summary>
     public static IServiceCollection AddHubSessionChecks(this IServiceCollection services)
     {

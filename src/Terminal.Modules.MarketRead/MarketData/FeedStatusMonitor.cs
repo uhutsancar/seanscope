@@ -205,4 +205,7 @@ internal static class ProviderReasonCodes
 
     /// <summary>The user has spent their own share of provider requests for the last 24 hours.</summary>
     public const string UserQuota = "user_quota";
+
+    /// <summary>All users together have spent the share of provider requests their backfills get in 24 hours.</summary>
+    public const string SharedQuota = "shared_quota";
 }

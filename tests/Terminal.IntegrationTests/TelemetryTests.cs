@@ -57,7 +57,10 @@ public sealed class TelemetryTests(ApiFixture api)
         row.TraceParent.ShouldNotBeNull().ShouldContain(traceId.ToString());
         var kafkaTraceParent = await ReadTraceParentAsync(row.Id);
         kafkaTraceParent.ShouldNotBeNull().ShouldContain(traceId.ToString());
-        stopped.ShouldContain(a => a.OperationName == $"{PaperTopics.Orders} publish");
+        // The publish span ends with the producer's delivery report, which can arrive after the consumer already has
+        // the message: wait for it rather than expect it the moment the fan-out ended.
+        var publish = await WaitForAsync(() => stopped.FirstOrDefault(a => a.OperationName == $"{PaperTopics.Orders} publish"), AttemptTimeout);
+        publish.ShouldNotBeNull();
     }
 
     [Fact]

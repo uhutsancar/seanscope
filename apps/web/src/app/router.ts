@@ -57,5 +57,13 @@ export function safeNext(location: string): string {
   return next && /^\/dashboard(\/[\w-]+)?$/.test(next) ? next : paths.dashboard();
 }
 
-export const loginFor = (target: string) =>
-  `${paths.login}?${new URLSearchParams({ next: target }).toString()}`;
+/** Why the sign-in page was opened, when it was not the user's own choice. */
+export type LoginReason = 'session_ended';
+
+export const loginFor = (target: string, reason?: LoginReason) =>
+  `${paths.login}?${new URLSearchParams({ next: target, ...(reason && { reason }) }).toString()}`;
+
+export function loginReason(location: string): LoginReason | null {
+  const reason = new URL(location, window.location.origin).searchParams.get('reason');
+  return reason === 'session_ended' ? reason : null;
+}

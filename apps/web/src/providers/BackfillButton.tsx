@@ -46,6 +46,8 @@ function blockedReason(reason: string | null): string {
       return 'Bütçe tükendi.';
     case 'user_quota':
       return 'Son 24 saatteki geçmiş yükleme hakkını kullandın; biraz sonra tekrar dene.';
+    case 'shared_quota':
+      return 'Son 24 saatte tüm kullanıcılara ayrılan geçmiş yükleme payı doldu; daha sonra tekrar dene.';
     default:
       return 'Gerçek ABD verisi bu modda kapalı.';
   }

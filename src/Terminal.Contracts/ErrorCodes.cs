@@ -8,6 +8,9 @@ public static class ErrorCodes
     public const string NotFound = "not_found";
     public const string ValidationFailed = "validation_failed";
     public const string WorkspaceVersionConflict = "workspace_version_conflict";
+
+    /// <summary>A write lost a race with a concurrent request (a unique constraint refused it); reading again shows why.</summary>
+    public const string Conflict = "conflict";
     public const string IdempotencyKeyReused = "idempotency_key_reused";
     public const string IdempotencyKeyMissing = "idempotency_key_missing";
     public const string InsufficientBuyingPower = "insufficient_buying_power";

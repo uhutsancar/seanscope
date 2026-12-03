@@ -13,6 +13,7 @@ internal static class ProblemResponses
         [StatusCodes.Status401Unauthorized] = ErrorCodes.Unauthorized,
         [StatusCodes.Status403Forbidden] = ErrorCodes.ForbiddenResource,
         [StatusCodes.Status404NotFound] = ErrorCodes.NotFound,
+        [StatusCodes.Status409Conflict] = ErrorCodes.Conflict,
         [StatusCodes.Status413PayloadTooLarge] = ErrorCodes.ValidationFailed,
         [StatusCodes.Status429TooManyRequests] = ErrorCodes.RateLimited,
         [StatusCodes.Status500InternalServerError] = ErrorCodes.InternalError,

@@ -129,6 +129,11 @@ internal sealed class PaperKit(ApiFixture api)
 
     public async Task ShouldReconcileAsync(params Guid[] accountIds) => (await ReconcileAsync(accountIds)).ShouldBeEmpty();
 
+    /// <summary>Forgets every scheduled pass, so the next one is a database's first (and full) pass.</summary>
+    public Task ResetScheduledReconciliationAsync() => ReadAsync(db => db.JobWatermarks
+        .Where(w => w.Name == Reconciler.WatermarkName || w.Name == Reconciler.FullPassWatermarkName)
+        .ExecuteDeleteAsync());
+
     public async Task<IReadOnlyList<Mismatch>?> RunScheduledReconciliationAsync(DateTimeOffset now, TimeSpan minGap)
     {
         await using var scope = Services.CreateAsyncScope();

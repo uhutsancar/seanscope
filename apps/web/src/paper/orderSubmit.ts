@@ -39,9 +39,16 @@ export const defaultSubmitDeps = (onUncertain: () => void): SubmitDeps => ({
   onUncertain,
 });
 
-/** A refusal is final; a lost answer, a timeout, a 5xx or a 429 may hide a committed order, so retry the same key. */
+/** The server's code when a write lost a race with a concurrent request; nothing of it was committed. */
+const CONFLICT_CODE = 'conflict';
+
+/**
+ * A refusal is final; a lost answer, a timeout, a 5xx or a 429 may hide a committed order, so retry the same key.
+ * So is a conflict: it rolled the attempt back, and the next one either places the order or replays the one the
+ * concurrent request placed.
+ */
 const isDefinitive = (error: unknown): error is ApiError =>
-  error instanceof ApiError && error.status < 500 && error.status !== 429;
+  error instanceof ApiError && error.status < 500 && error.status !== 429 && error.code !== CONFLICT_CODE;
 
 /**
  * Sends one ticket. Every attempt carries the same Idempotency-Key, so however many times the network fails the

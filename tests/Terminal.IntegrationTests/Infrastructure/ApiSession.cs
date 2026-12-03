@@ -27,6 +27,9 @@ public sealed class ApiSession(HttpClient client, string clientIp) : IDisposable
     public Task<HttpResponseMessage> LogoutAsync(CancellationToken cancellationToken) =>
         PostAsync("/api/auth/logout", body: null, cancellationToken);
 
+    public Task<HttpResponseMessage> LogoutEverywhereAsync(CancellationToken cancellationToken) =>
+        PostAsync("/api/auth/logout-everywhere", body: null, cancellationToken);
+
     public async Task<MeResponse?> GetMeAsync(CancellationToken cancellationToken)
     {
         using var response = await GetAsync("/api/me", cancellationToken);

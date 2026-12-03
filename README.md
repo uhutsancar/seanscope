@@ -216,6 +216,7 @@ Alpaca__SecretKey=
 - Only the worker reads provider keys; the API process never loads them.
 - Every HTTP request to a provider counts against a total budget of 500 requests, and this counter never resets by itself. Alpaca's live IEX stream does not count against the budget.
 - BIST data is fetched only through an admin's "Şimdi yenile" (Refresh now) command, and US history only through "Eksik geçmişi yükle" (Load missing history) on the chart.
+- "Load missing history" requests are capped per 24 hours, per account and for all accounts together (`UserBackfill:*` below). A request counts at its estimate from the moment it is accepted, and at what it really spent once the worker has run it; the estimate is also the run's page cap.
 
 ## Admin commands
 
@@ -278,6 +279,7 @@ Set in `appsettings.json` or as environment variables (`Section__Key`). Invalid 
 | `Api:Roles` | `http,live,background` | Which parts this API process runs (see Architecture). |
 | `MarketHub:MaxConnectionsPerUser` | `8` | Open `/hubs/market` connections one user may hold per API instance. A tab holds one; popouts share their tab's. The next one is closed with `connection_limit_reached`, and the web app shows a warning instead of retrying. |
 | `MarketHub:CallBurst` / `MarketHub:CallsPerSecond` | `300` / `50` | Per-connection budget for `Subscribe`/`Unsubscribe`. A call over it gets `rate_limited`; the connection and its subscriptions stay. |
+| `UserBackfill:PerUserPerDay` / `UserBackfill:AllUsersPerDay` | `20` / `100` | Provider requests "Load missing history" may spend in 24 hours, for one account and for all accounts together. Registration is open, so the second keeps many accounts from spending the whole budget. |
 | `Bars:MinuteRetentionDays` | `90` | A daily job (background role) deletes 1m bars older than this, in small batches. 5m, 15m, 1h and 1d bars are kept. `0` keeps every 1m bar. |
 | `VITE_HUBS_TARGET` (Vite dev only) | API address | Where the dev server proxies `/hubs`. |
 

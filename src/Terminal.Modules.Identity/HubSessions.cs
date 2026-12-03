@@ -11,19 +11,20 @@ using Npgsql;
 
 namespace Terminal.Modules.Identity;
 
-/// <summary>The open hub connections on this instance, with the user and security stamp each was opened with.</summary>
+/// <summary>The open hub connections on this instance, with the user, security stamp and session each was opened with.</summary>
 internal sealed class HubSessions
 {
     private readonly ConcurrentDictionary<string, HubSession> open = new(StringComparer.Ordinal);
 
-    public void Add(HubCallerContext context, Guid userId, string? stamp) => open[context.ConnectionId] = new HubSession(userId, stamp, context);
+    public void Add(HubCallerContext context, Guid userId, string? stamp, Guid? sessionId) =>
+        open[context.ConnectionId] = new HubSession(userId, stamp, sessionId, context);
 
     public void Remove(string connectionId) => open.TryRemove(connectionId, out _);
 
     public IReadOnlyList<HubSession> Snapshot() => [.. open.Values];
 }
 
-internal sealed record HubSession(Guid UserId, string? Stamp, HubCallerContext Context);
+internal sealed record HubSession(Guid UserId, string? Stamp, Guid? SessionId, HubCallerContext Context);
 
 /// <summary>Registers every connection of every hub, whatever module owns the hub.</summary>
 internal sealed class HubSessionFilter(HubSessions sessions, IOptions<IdentityOptions> identity) : IHubFilter
@@ -33,7 +34,7 @@ internal sealed class HubSessionFilter(HubSessions sessions, IOptions<IdentityOp
         var principal = context.Context.User;
         if (Guid.TryParse(principal?.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
         {
-            sessions.Add(context.Context, userId, principal!.FindFirstValue(identity.Value.ClaimsIdentity.SecurityStampClaimType));
+            sessions.Add(context.Context, userId, principal!.FindFirstValue(identity.Value.ClaimsIdentity.SecurityStampClaimType), SessionIds.Of(principal));
         }
 
         try
@@ -57,9 +58,10 @@ internal sealed class HubSessionFilter(HubSessions sessions, IOptions<IdentityOp
 
 /// <summary>
 /// A hub connection authenticates once, when it opens; the cookie checks that follow happen only on HTTP requests.
-/// Every minute this compares each open connection's security stamp with the user's current one and closes the
-/// connections of a user who signed out (logout renews the stamp) or no longer exists, so a stolen cookie cannot
-/// keep a live feed of someone's orders and alerts open after its owner signed out.
+/// Every minute this checks each open connection's session and closes the ones whose session was signed out, whose
+/// account signed out everywhere (the stamp was renewed) or whose user no longer exists, so a stolen cookie cannot
+/// keep a live feed of someone's orders and alerts open after its owner signed out. The web app, told by the
+/// dropped connection, asks /api/me and leaves for the sign-in page.
 /// </summary>
 internal sealed partial class HubSessionValidator(
     HubSessions sessions,
@@ -96,18 +98,22 @@ internal sealed partial class HubSessionValidator(
         }
 
         var userIds = open.Select(session => session.UserId).Distinct().ToList();
+        var sessionIds = open.Select(session => session.SessionId).OfType<Guid>().Distinct().ToList();
         Dictionary<Guid, string?> stamps;
+        HashSet<Guid> ended;
         await using (var scope = scopes.CreateAsyncScope())
         {
             stamps = await scope.ServiceProvider.GetRequiredService<IdentityDb>().Users.AsNoTracking()
                 .Where(user => userIds.Contains(user.Id))
                 .ToDictionaryAsync(user => user.Id, user => user.SecurityStamp, cancellationToken);
+            ended = await scope.ServiceProvider.GetRequiredService<SessionStore>().EndedAmongAsync(sessionIds, cancellationToken);
         }
 
         var closed = 0;
         foreach (var session in open)
         {
-            if (!stamps.TryGetValue(session.UserId, out var stamp) || !string.Equals(stamp, session.Stamp, StringComparison.Ordinal))
+            if (!stamps.TryGetValue(session.UserId, out var stamp) || !string.Equals(stamp, session.Stamp, StringComparison.Ordinal)
+                || session.SessionId is not { } sessionId || ended.Contains(sessionId))
             {
                 session.Context.Abort();
                 sessions.Remove(session.Context.ConnectionId);

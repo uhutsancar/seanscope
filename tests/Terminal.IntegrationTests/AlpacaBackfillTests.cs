@@ -12,7 +12,7 @@ using Xunit;
 
 namespace Terminal.IntegrationTests;
 
-/// <summary>One right per page, the page cap, coverage, and feed=iex on every request.</summary>
+/// <summary>One right per page, the page caps, coverage, a user's spending, and feed=iex on every request.</summary>
 public sealed class AlpacaBackfillTests(ApiFixture api) : IAsyncLifetime
 {
     private static readonly DateTimeOffset To = new(2026, 11, 25, 16, 0, 0, TimeSpan.Zero);
@@ -35,7 +35,7 @@ public sealed class AlpacaBackfillTests(ApiFixture api) : IAsyncLifetime
         var backfill = host.Services.GetRequiredService<AlpacaBackfill>();
         var request = new BackfillRequest(["MSFT", "AAPL"], BarIntervals.OneMinute, From, To);
 
-        var outcome = await backfill.RunAsync(request, null, TestContext.Current.CancellationToken);
+        var outcome = await backfill.RunAsync(request, null, null, TestContext.Current.CancellationToken);
 
         outcome.Status.ShouldBe(BackfillStatuses.Completed);
         outcome.Pages.ShouldBe(3);
@@ -44,7 +44,7 @@ public sealed class AlpacaBackfillTests(ApiFixture api) : IAsyncLifetime
         (await CountAsync("SELECT count(*) FROM market.bars b JOIN market.instruments i ON i.id = b.instrument_id WHERE i.code = 'US:AAPL' AND b.feed = 'alpaca-iex' AND b.interval = '1m' AND b.source = 'provider' AND b.bucket_start >= $1", From)).ShouldBe(3);
         (await CountAsync("SELECT count(*) FROM market.bars b JOIN market.instruments i ON i.id = b.instrument_id WHERE i.code = 'US:AAPL' AND b.feed = 'alpaca-iex' AND b.interval = '5m' AND b.bucket_start >= $1", From)).ShouldBeGreaterThan(0);
 
-        var again = await backfill.RunAsync(request, null, TestContext.Current.CancellationToken);
+        var again = await backfill.RunAsync(request, null, null, TestContext.Current.CancellationToken);
 
         again.Status.ShouldBe(BackfillStatuses.Skipped);
         server.RestRequests("/v2/stocks/bars").ShouldBe(3);
@@ -58,7 +58,7 @@ public sealed class AlpacaBackfillTests(ApiFixture api) : IAsyncLifetime
         using var host = ProviderHost.Build(api, server, scope, settings: new Dictionary<string, string?> { ["Alpaca:MaxPagesPerBackfill"] = "2" });
         var request = new BackfillRequest(["NVDA", "TSLA"], BarIntervals.OneMinute, From, To);
 
-        var outcome = await host.Services.GetRequiredService<AlpacaBackfill>().RunAsync(request, null, TestContext.Current.CancellationToken);
+        var outcome = await host.Services.GetRequiredService<AlpacaBackfill>().RunAsync(request, null, null, TestContext.Current.CancellationToken);
 
         outcome.Status.ShouldBe(BackfillStatuses.Partial);
         server.RestRequests("/v2/stocks/bars").ShouldBe(2);
@@ -70,12 +70,40 @@ public sealed class AlpacaBackfillTests(ApiFixture api) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_users_run_stops_at_the_cap_its_quota_counted_and_records_what_it_really_spent()
+    {
+        var scope = await NewScopeAsync();
+        using var host = ProviderHost.Build(api, server, scope);
+        var backfill = host.Services.GetRequiredService<AlpacaBackfill>();
+        var commandId = Guid.NewGuid();
+        await ProviderHost.ScalarAsync(
+            api.ConnectionString,
+            "INSERT INTO market.user_backfill_requests (command_id, user_id, requested_at, reserved_requests) VALUES ($1, $2, now(), 2)",
+            commandId,
+            Guid.NewGuid());
+
+        // The worker's own limit is five pages; the command's cap of two is what the user's quota counted.
+        var outcome = await backfill.RunAsync(new BackfillRequest(["GOOGL", "META"], BarIntervals.OneMinute, From, To, MaxPages: 2), null, commandId, TestContext.Current.CancellationToken);
+
+        outcome.Status.ShouldBe(BackfillStatuses.Partial);
+        outcome.Pages.ShouldBe(2);
+        server.RestRequests("/v2/stocks/bars").ShouldBe(2);
+        (await UsedRequestsAsync(commandId)).ShouldBe(2);
+
+        // The same command delivered again (after a rebalance) finds GOOGL loaded: it asks for nothing and adds nothing.
+        var again = await backfill.RunAsync(new BackfillRequest(["GOOGL"], BarIntervals.OneMinute, From, To, MaxPages: 2), null, commandId, TestContext.Current.CancellationToken);
+
+        again.Status.ShouldBe(BackfillStatuses.Skipped);
+        (await UsedRequestsAsync(commandId)).ShouldBe(2);
+    }
+
+    [Fact]
     public async Task Every_request_asks_for_the_iex_feed()
     {
         var scope = await NewScopeAsync();
         using var host = ProviderHost.Build(api, server, scope);
         await host.Services.GetRequiredService<AlpacaBackfill>().RunAsync(
-            new BackfillRequest(["AMD"], BarIntervals.OneDay, To.AddDays(-30), To), null, TestContext.Current.CancellationToken);
+            new BackfillRequest(["AMD"], BarIntervals.OneDay, To.AddDays(-30), To), null, null, TestContext.Current.CancellationToken);
 
         var requests = server.Requests.Where(r => r.Path == "/v2/stocks/bars").ToList();
         requests.ShouldNotBeEmpty();
@@ -124,6 +152,9 @@ public sealed class AlpacaBackfillTests(ApiFixture api) : IAsyncLifetime
         await ProviderHost.SetBudgetAsync(api.ConnectionString, "alpaca", scope, 500, 0);
         return scope;
     }
+
+    private async Task<int?> UsedRequestsAsync(Guid commandId) =>
+        (int?)await ProviderHost.ScalarAsync(api.ConnectionString, "SELECT used_requests FROM market.user_backfill_requests WHERE command_id = $1", commandId);
 
     private async Task<long> CountAsync(string sql, DateTimeOffset from) => (long)(await ProviderHost.ScalarAsync(api.ConnectionString, sql, from))!;
 

@@ -24,6 +24,13 @@ internal sealed class OpsCommandPublisher(IOptions<KafkaOptions> options) : IDis
             },
             cancellationToken);
 
+    /// <summary>
+    /// True when the failure proves the command never reached Kafka, so no worker will run it. A timeout, a
+    /// cancellation or a "possibly persisted" answer proves nothing: the command may still run.
+    /// </summary>
+    public static bool NeverSent(Exception exception) =>
+        exception is ProduceException<string, byte[]> { DeliveryResult.Status: PersistenceStatus.NotPersisted };
+
     public void Dispose()
     {
         producer.Flush(FlushTimeout);

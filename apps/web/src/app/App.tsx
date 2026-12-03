@@ -50,10 +50,11 @@ export function App() {
     );
   if (redirect) return <StatusScreen message="Yönlendiriliyor…" />;
   if (route.kind === 'auth') return <AuthPage mode={route.mode} />;
+  // Keyed by account: when another tab signs a different one in, nothing of the previous one's terminal survives.
   if (route.kind === 'dashboard' && me.data)
     return (
       <Suspense fallback={<StatusScreen message="Çalışma alanı açılıyor…" />}>
-        <TerminalPage me={me.data} workspaceId={route.workspaceId} />
+        <TerminalPage key={me.data.id} me={me.data} workspaceId={route.workspaceId} />
       </Suspense>
     );
   return <StatusScreen message="Yönlendiriliyor…" />;

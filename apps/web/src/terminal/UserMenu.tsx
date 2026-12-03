@@ -7,7 +7,9 @@ import { setTheme, useTheme } from '../ui/theme';
 import styles from './TopBar.module.css';
 
 export function UserMenu({ me }: { me: Me }) {
-  const logout = useLogout();
+  const logout = useLogout('here');
+  const logoutEverywhere = useLogout('everywhere');
+  const signingOut = logout.isPending || logoutEverywhere.isPending;
   const theme = useTheme();
   const [sources, setSources] = useState(false);
   return (
@@ -41,9 +43,17 @@ export function UserMenu({ me }: { me: Me }) {
           {
             label: 'Çıkış yap',
             icon: 'close',
-            disabled: logout.isPending,
+            disabled: signingOut,
             onSelect: () => {
               logout.mutate();
+            },
+          },
+          {
+            label: 'Tüm cihazlardan çıkış yap',
+            icon: 'close',
+            disabled: signingOut,
+            onSelect: () => {
+              logoutEverywhere.mutate();
             },
           },
         ]}

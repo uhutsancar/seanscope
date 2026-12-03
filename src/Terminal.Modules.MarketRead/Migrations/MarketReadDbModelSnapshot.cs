@@ -496,6 +496,45 @@ namespace Terminal.Modules.MarketRead.Migrations
                     b.ToTable("tick_size_rules", "market");
                 });
 
+            modelBuilder.Entity("Terminal.Modules.MarketRead.UserBackfillRequest", b =>
+                {
+                    b.Property<Guid>("CommandId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("command_id");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_at");
+
+                    b.Property<int>("ReservedRequests")
+                        .HasColumnType("integer")
+                        .HasColumnName("reserved_requests");
+
+                    b.Property<int?>("UsedRequests")
+                        .HasColumnType("integer")
+                        .HasColumnName("used_requests");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("CommandId")
+                        .HasName("pk_user_backfill_requests");
+
+                    b.HasIndex("RequestedAt")
+                        .HasDatabaseName("ix_user_backfill_requests_requested_at");
+
+                    b.HasIndex("UserId", "RequestedAt")
+                        .HasDatabaseName("ix_user_backfill_requests_user_id_requested_at");
+
+                    b.ToTable("user_backfill_requests", "market", t =>
+                        {
+                            t.HasCheckConstraint("ck_user_backfill_requests_reserved", "reserved_requests > 0");
+
+                            t.HasCheckConstraint("ck_user_backfill_requests_used", "used_requests IS NULL OR used_requests >= 0");
+                        });
+                });
+
             modelBuilder.Entity("Terminal.Modules.MarketRead.Bar", b =>
                 {
                     b.HasOne("Terminal.Modules.MarketRead.Instrument", null)

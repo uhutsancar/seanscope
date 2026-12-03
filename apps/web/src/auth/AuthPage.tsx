@@ -1,5 +1,5 @@
 import { AppLink } from '../app/AppLink';
-import { paths } from '../app/router';
+import { loginReason, paths, useLocationPath } from '../app/router';
 import { SessionClock } from '../showcase/SessionClock';
 import { Brand } from '../ui/Brand';
 import { AuthForm } from './AuthForm';
@@ -31,6 +31,8 @@ const FACTS = [
 
 export function AuthPage({ mode }: { mode: AuthMode }) {
   const copy = COPY[mode];
+  const location = useLocationPath();
+  const ended = mode === 'login' && loginReason(location) === 'session_ended';
   return (
     <div className={styles.page}>
       <div className={styles.pane}>
@@ -45,6 +47,12 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
               {copy.title}
             </h1>
             <p className={styles.lead}>{copy.lead}</p>
+            {ended && (
+              <p className={styles.notice} role="status">
+                Oturumun sona erdi; başka bir cihazdan çıkış yapılmış olabilir. Kaldığın yerden devam etmek
+                için yeniden giriş yap.
+              </p>
+            )}
             <AuthForm key={mode} mode={mode} />
             <p className={styles.switch}>
               {copy.prompt} <AppLink href={copy.href}>{copy.link}</AppLink>

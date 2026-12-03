@@ -21,9 +21,10 @@ internal sealed record BackfillOutcome(string Status, int Pages, int Bars, strin
 
 /// <summary>
 /// Loads missing 1m or 1d history for several symbols, one budget right per page, at most MaxPagesPerBackfill pages
-/// over the whole run. Only the gaps market.bar_coverage leaves open are asked for, each symbol for its own: symbols
-/// sharing a gap share a request, and gaps are joined only where one request costs fewer pages than two (see
-/// BackfillRanges.Plan). Only what was really loaded is recorded as covered, so a range is never requested twice.
+/// over the whole run, or fewer when the request carries a lower cap. Only the gaps market.bar_coverage leaves open
+/// are asked for, each symbol for its own: symbols sharing a gap share a request, and gaps are joined only where one
+/// request costs fewer pages than two (see BackfillRanges.Plan). Only what was really loaded is recorded as covered,
+/// so a range is never requested twice. A user's run also records its pages against the user's quota.
 /// </summary>
 internal sealed partial class AlpacaBackfill(
     AlpacaBarsClient client,
@@ -36,11 +37,16 @@ internal sealed partial class AlpacaBackfill(
 {
     private static readonly MarketCalendar Us = MarketCalendar.For(Markets.Us, alwaysOpen: false);
 
-    public async Task<BackfillOutcome> RunAsync(BackfillRequest request, Guid? requestedBy, CancellationToken cancellationToken)
+    public async Task<BackfillOutcome> RunAsync(BackfillRequest request, Guid? requestedBy, Guid? commandId, CancellationToken cancellationToken)
     {
         var startedAt = time.GetUtcNow();
         var outcome = await LoadAsync(request, cancellationToken);
         await coverage.RecordRunAsync(request, outcome, requestedBy, startedAt, cancellationToken);
+        if (commandId is { } id)
+        {
+            await coverage.SettleUserRequestAsync(id, outcome.Pages, cancellationToken);
+        }
+
         LogFinished(logger, request.Symbols.Count, request.Interval, outcome.Status, outcome.Pages, outcome.Bars);
         return outcome;
     }
@@ -74,13 +80,15 @@ internal sealed partial class AlpacaBackfill(
         }
 
         var parts = BackfillRanges.Plan(request.Interval, needs);
-        return await FetchAsync(parts, known, request.Interval, cancellationToken);
+        var maxPages = request.MaxPages is > 0 and var cap ? Math.Min(cap, options.Value.MaxPagesPerBackfill) : options.Value.MaxPagesPerBackfill;
+        return await FetchAsync(parts, known, request.Interval, maxPages, cancellationToken);
     }
 
     private async Task<BackfillOutcome> FetchAsync(
         IReadOnlyList<BackfillPart> parts,
         IReadOnlyDictionary<string, AdapterInstrument> known,
         string interval,
+        int maxPages,
         CancellationToken cancellationToken)
     {
         var pages = 0;
@@ -92,9 +100,9 @@ internal sealed partial class AlpacaBackfill(
             string? token = null;
             do
             {
-                if (pages == options.Value.MaxPagesPerBackfill)
+                if (pages >= maxPages)
                 {
-                    stopped = $"page limit {options.Value.MaxPagesPerBackfill} reached";
+                    stopped = $"page limit {maxPages} reached";
                     break;
                 }
 

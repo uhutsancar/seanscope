@@ -3,7 +3,7 @@ using Terminal.Contracts.Market;
 
 namespace Terminal.MarketWorker.Providers.Alpaca;
 
-/// <summary>market.bar_coverage and market.backfill_runs for the alpaca-iex feed.</summary>
+/// <summary>market.bar_coverage and market.backfill_runs for the alpaca-iex feed, and what users' runs spent.</summary>
 internal sealed class CoverageStore(NpgsqlDataSource dataSource, TimeProvider time)
 {
     private const int MaxDetailLength = 512;
@@ -49,6 +49,21 @@ internal sealed class CoverageStore(NpgsqlDataSource dataSource, TimeProvider ti
             command.Parameters.Add(new NpgsqlParameter { Value = value });
         }
 
+        await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Counts a user's run at the pages it really spent instead of the estimate the API reserved. Added rather than
+    /// set: a command delivered twice (after a rebalance) runs twice, and the second run's pages are spent too.
+    /// An admin's command has no reservation, and nothing is written for it.
+    /// </summary>
+    public async Task SettleUserRequestAsync(Guid commandId, int pages, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand("""
+            UPDATE market.user_backfill_requests SET used_requests = coalesce(used_requests, 0) + $2 WHERE command_id = $1
+            """);
+        command.Parameters.Add(new NpgsqlParameter { Value = commandId });
+        command.Parameters.Add(new NpgsqlParameter { Value = pages });
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
 

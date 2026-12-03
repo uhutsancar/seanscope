@@ -33,8 +33,8 @@ describe('submitOrder', () => {
     expect(d.onUncertain).toHaveBeenCalledTimes(2);
   });
 
-  it('treats 5xx and 429 as uncertain but a business refusal as final', async () => {
-    const replies = [new ApiError(503, {}), new ApiError(429, {})];
+  it('treats 5xx, 429 and a lost race as uncertain but a business refusal as final', async () => {
+    const replies = [new ApiError(503, {}), new ApiError(429, {}), new ApiError(409, { code: 'conflict' })];
     const flaky = deps(() => {
       const failure = replies.shift();
       return failure ? Promise.reject(failure) : Promise.resolve(order);
@@ -52,6 +52,12 @@ describe('submitOrder', () => {
       code: 'insufficient_buying_power',
     });
     expect(refused.post).toHaveBeenCalledTimes(1);
+
+    const reused = deps(() =>
+      Promise.reject(new ApiError(409, { title: 'Anahtar başka istekte.', code: 'idempotency_key_reused' })),
+    );
+    expect((await submitOrder(request, 'k', reused)).kind).toBe('refused');
+    expect(reused.post).toHaveBeenCalledTimes(1);
   });
 
   it('gives up as unknown rather than guessing when the network never answers', async () => {

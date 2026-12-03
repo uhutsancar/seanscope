@@ -16,6 +16,9 @@ public sealed class IdentityDb(DbContextOptions<IdentityDb> options)
     /// <summary>The Data Protection key ring every API instance shares (session cookies, antiforgery tokens).</summary>
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
+    /// <summary>Signed-out sessions whose cookies are refused (see SessionIds).</summary>
+    public DbSet<EndedSession> EndedSessions => Set<EndedSession>();
+
     internal static void ConfigureNpgsql(NpgsqlDbContextOptionsBuilder npgsql) =>
         npgsql.MigrationsHistoryTable(MigrationsHistoryTable, Schema);
 
@@ -28,6 +31,14 @@ public sealed class IdentityDb(DbContextOptions<IdentityDb> options)
         builder.Entity<IdentityUserLogin<Guid>>().ToTable("user_logins");
         builder.Entity<IdentityUserToken<Guid>>().ToTable("user_tokens");
         builder.Entity<DataProtectionKey>().ToTable("data_protection_keys");
+        builder.Entity<EndedSession>(session =>
+        {
+            session.ToTable("ended_sessions");
+            session.HasKey(s => s.SessionId);
+            session.Property(s => s.SessionId).ValueGeneratedNever();
+            // Each sign-out deletes the rows past their retention.
+            session.HasIndex(s => s.EndedAt);
+        });
     }
 }
 

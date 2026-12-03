@@ -23,6 +23,10 @@ public static class MarketReadModule
         services.AddMarketMode();
         services.AddSingleton<MarketFeeds>();
         services.AddSingleton<OpsCommandPublisher>();
+        services.AddOptions<UserBackfillOptions>()
+            .BindConfiguration(UserBackfillOptions.Section)
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
         services.AddScoped<IInstrumentCatalog, InstrumentCatalog>();
         services.AddSingleton<InstrumentDirectory>();
         services.AddSingleton<ITickSizeSource, TickSizeSource>();

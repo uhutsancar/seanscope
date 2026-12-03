@@ -46,8 +46,57 @@ public sealed class ReconciliationTests(ApiFixture api)
     [Fact]
     public async Task A_scheduled_pass_checks_only_accounts_changed_since_the_last_one_and_is_skipped_inside_the_gap()
     {
-        using var active = await kit.CreateUserAsync(Ct);
-        using var quiet = await kit.CreateUserAsync(Ct);
+        var (active, quiet) = await ActiveAndQuietAccountsWithBrokenBalancesAsync();
+        using var activeUser = active;
+        using var quietUser = quiet;
+        var gap = TimeSpan.FromHours(1);
+        var now = DateTimeOffset.UtcNow;
+
+        // The first pass a database ever runs checks every account.
+        var first = (await kit.RunScheduledReconciliationAsync(now, TimeSpan.Zero)).ShouldNotBeNull();
+        first.ShouldContain(m => m.AccountId == active.AccountId && m.Check == Reconciler.BalanceCheck);
+        first.ShouldContain(m => m.AccountId == quiet.AccountId && m.Check == Reconciler.BalanceCheck);
+        (await kit.RunScheduledReconciliationAsync(now.AddMinutes(1), gap)).ShouldBeNull("another pass ran less than the gap ago");
+
+        var next = (await kit.RunScheduledReconciliationAsync(now + gap, gap)).ShouldNotBeNull();
+        next.ShouldContain(m => m.AccountId == active.AccountId);
+        next.ShouldNotContain(m => m.AccountId == quiet.AccountId, "an account without activity since the last pass is not read again");
+        (await kit.ReconcileAsync(quiet.AccountId)).ShouldHaveSingleItem().Check.ShouldBe(Reconciler.BalanceCheck);
+    }
+
+    [Fact]
+    public async Task A_weekly_scheduled_pass_reads_every_account_again_and_finds_damage_on_a_quiet_one()
+    {
+        var (active, quiet) = await ActiveAndQuietAccountsWithBrokenBalancesAsync();
+        using var activeUser = active;
+        using var quietUser = quiet;
+        var gap = TimeSpan.FromHours(1);
+        var now = DateTimeOffset.UtcNow;
+        (await kit.RunScheduledReconciliationAsync(now, TimeSpan.Zero)).ShouldNotBeNull();
+
+        // Passes inside the week follow the changes, so the quiet account's damage stays out of them.
+        foreach (var inside in new[] { now + gap, now + Reconciler.FullPassInterval - gap })
+        {
+            (await kit.RunScheduledReconciliationAsync(inside, gap)).ShouldNotBeNull()
+                .ShouldNotContain(m => m.AccountId == quiet.AccountId);
+        }
+
+        var weekly = (await kit.RunScheduledReconciliationAsync(now + Reconciler.FullPassInterval, gap)).ShouldNotBeNull();
+        weekly.ShouldContain(m => m.AccountId == quiet.AccountId && m.Check == Reconciler.BalanceCheck);
+        weekly.ShouldContain(m => m.AccountId == active.AccountId && m.Check == Reconciler.BalanceCheck);
+
+        (await kit.RunScheduledReconciliationAsync(now + Reconciler.FullPassInterval + gap, gap)).ShouldNotBeNull()
+            .ShouldNotContain(m => m.AccountId == quiet.AccountId, "the next full pass is a week away again");
+    }
+
+    /// <summary>
+    /// Two accounts whose cash balance was moved by hand without a ledger entry: one also has a fresh order, the
+    /// other's whole history is long past, as if it had not traded for years. Scheduled passes start from scratch.
+    /// </summary>
+    private async Task<(PaperUser Active, PaperUser Quiet)> ActiveAndQuietAccountsWithBrokenBalancesAsync()
+    {
+        var active = await kit.CreateUserAsync(Ct);
+        var quiet = await kit.CreateUserAsync(Ct);
         var sahol = await kit.InstrumentAsync("BIST:SAHOL", Ct);
         await PaperKit.PlaceAcceptedAsync(active, PaperKit.Limit(sahol, "buy", 1, 90m), Ct);
         foreach (var account in new[] { active.AccountId, quiet.AccountId })
@@ -56,20 +105,9 @@ public sealed class ReconciliationTests(ApiFixture api)
                 .ExecuteUpdateAsync(b => b.SetProperty(x => x.Balance, x => x.Balance + 1), Ct));
         }
 
-        // The quiet account's whole history is long past, as if it had not traded for years.
         var past = new DateTimeOffset(2001, 1, 1, 0, 0, 0, TimeSpan.Zero);
         await kit.ReadAsync(db => db.Ledger.Where(l => l.AccountId == quiet.AccountId).ExecuteUpdateAsync(l => l.SetProperty(x => x.CreatedAt, past), Ct));
-        var gap = TimeSpan.FromHours(1);
-        var now = DateTimeOffset.UtcNow;
-
-        // The first pass a database ever runs checks every account; a later one only what changed. Either way the active one.
-        (await kit.RunScheduledReconciliationAsync(now, TimeSpan.Zero)).ShouldNotBeNull()
-            .ShouldContain(m => m.AccountId == active.AccountId && m.Check == Reconciler.BalanceCheck);
-        (await kit.RunScheduledReconciliationAsync(now.AddMinutes(1), gap)).ShouldBeNull("another pass ran less than the gap ago");
-
-        var next = (await kit.RunScheduledReconciliationAsync(now + gap, gap)).ShouldNotBeNull();
-        next.ShouldContain(m => m.AccountId == active.AccountId);
-        next.ShouldNotContain(m => m.AccountId == quiet.AccountId, "an account without activity since the last pass is not read again");
-        (await kit.ReconcileAsync(quiet.AccountId)).ShouldHaveSingleItem().Check.ShouldBe(Reconciler.BalanceCheck);
+        await kit.ResetScheduledReconciliationAsync();
+        return (active, quiet);
     }
 }

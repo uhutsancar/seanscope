@@ -25,8 +25,11 @@ public enum OpsCommandKind
     AlpacaBackfill,
 }
 
-/// <summary>Provider symbols, one interval (1m or 1d) and a UTC range [From, To).</summary>
-public sealed record BackfillRequest(IReadOnlyList<string> Symbols, string Interval, DateTimeOffset From, DateTimeOffset To);
+/// <summary>
+/// Provider symbols, one interval (1m or 1d) and a UTC range [From, To). MaxPages, when set, caps the run below the
+/// worker's own page limit: a user's request carries the estimate its quota counted, so it never spends more.
+/// </summary>
+public sealed record BackfillRequest(IReadOnlyList<string> Symbols, string Interval, DateTimeOffset From, DateTimeOffset To, int? MaxPages = null);
 
 public sealed record OpsCommand
 {

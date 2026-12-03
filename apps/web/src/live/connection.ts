@@ -6,6 +6,7 @@ import {
   type HubConnection,
 } from '@microsoft/signalr';
 import { MessagePackHubProtocol } from '@microsoft/signalr-protocol-msgpack';
+import { signalConnectionLost } from '../api/sessionSignals';
 import { notify } from '../notices/noticeStore';
 import { reconnectPolicy, restartDelay } from './backoff';
 import { ListenerRegistry } from './listeners';
@@ -61,7 +62,8 @@ const entryKey = (sub: Subscription) =>
 /**
  * The app's one SignalR connection. Subscriptions are reference-counted: two panels on the same symbol
  * send one Subscribe, the last one to leave sends Unsubscribe. After a reconnect every subscription is sent again
- * and resync listeners fetch fresh HTTP snapshots.
+ * and resync listeners fetch fresh HTTP snapshots. A drop or a failed start asks the session module to check the
+ * session: one ended elsewhere signs the tab out, which releases the connection instead of retrying forever.
  */
 export class MarketConnection {
   readonly quotes = new ListenerRegistry<Quote>();
@@ -208,6 +210,7 @@ export class MarketConnection {
     }
     if (!online) {
       this.setState('disconnected');
+      signalConnectionLost();
       this.scheduleRestart();
       return;
     }
@@ -245,6 +248,8 @@ export class MarketConnection {
       if (isConnectionLimit(error)) {
         this.limited = true;
         void hub.stop();
+      } else {
+        signalConnectionLost();
       }
       let settle: (online: boolean) => void = () => undefined;
       this.settling = new Promise((resolve) => (settle = resolve));
@@ -264,6 +269,7 @@ export class MarketConnection {
         notify('warning', CONNECTION_LIMIT_MESSAGE);
         return;
       }
+      signalConnectionLost();
       this.scheduleRestart();
     });
     return hub;

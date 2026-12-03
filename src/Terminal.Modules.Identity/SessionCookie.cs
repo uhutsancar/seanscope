@@ -9,7 +9,8 @@ namespace Terminal.Modules.Identity;
 internal static class SessionCookie
 {
     public const string Name = "terminal.session";
-    private static readonly TimeSpan Lifetime = TimeSpan.FromHours(8);
+    /// <summary>Sliding: every request in the second half of it issues a fresh cookie.</summary>
+    internal static readonly TimeSpan Lifetime = TimeSpan.FromHours(8);
 
     public static void Configure(CookieAuthenticationOptions options)
     {

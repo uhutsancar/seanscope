@@ -38,6 +38,8 @@ export function formErrorMessage(error: unknown): string {
       return 'Sunucuda beklenmeyen bir hata oluştu. Biraz sonra tekrar dene.';
     case 'validation_failed':
       return 'Bilgileri kontrol edip tekrar dene.';
+    case 'conflict':
+      return 'Bu e-posta ile aynı anda başka bir istek yapıldı. Biraz bekleyip tekrar dene.';
     default:
       return 'Beklenmeyen bir hata oluştu. Biraz sonra tekrar dene.';
   }

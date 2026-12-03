@@ -160,7 +160,7 @@ public sealed class ApinoktamRefreshTests(ApiFixture api) : IAsyncLifetime
         using var host = ProviderHost.Build(api, server, scope, logs);
         await host.Services.GetRequiredService<ApinoktamRefresher>().RefreshAsync(TestContext.Current.CancellationToken);
         await host.Services.GetRequiredService<AlpacaBackfill>().RunAsync(
-            new BackfillRequest(["AAPL"], BarIntervals.OneDay, DateTimeOffset.UtcNow.AddDays(-3), DateTimeOffset.UtcNow), null, TestContext.Current.CancellationToken);
+            new BackfillRequest(["AAPL"], BarIntervals.OneDay, DateTimeOffset.UtcNow.AddDays(-3), DateTimeOffset.UtcNow), null, null, TestContext.Current.CancellationToken);
 
         server.Requests.ShouldContain(r => r.Headers.GetValueOrDefault("x-api-key") == FakeKeys.Apinoktam);
         server.Requests.ShouldContain(r => r.Headers.GetValueOrDefault("APCA-API-SECRET-KEY") == FakeKeys.AlpacaSecret);

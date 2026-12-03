@@ -28,6 +28,7 @@ public sealed class MarketReadDb(DbContextOptions<MarketReadDb> options) : DbCon
     internal DbSet<ProviderStateRow> ProviderStates => Set<ProviderStateRow>();
     internal DbSet<BarCoverage> BarCoverage => Set<BarCoverage>();
     internal DbSet<BackfillRun> BackfillRuns => Set<BackfillRun>();
+    internal DbSet<UserBackfillRequest> UserBackfillRequests => Set<UserBackfillRequest>();
     internal DbSet<PriceSample> PriceSamples => Set<PriceSample>();
 
     internal static void ConfigureNpgsql(NpgsqlDbContextOptionsBuilder npgsql) =>

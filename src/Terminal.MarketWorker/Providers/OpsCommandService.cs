@@ -80,7 +80,7 @@ internal sealed partial class OpsCommandService(
                 LogRefresh(logger, command.CommandId, refreshed);
                 break;
             case OpsCommandKind.AlpacaBackfill when command.Backfill is { } request:
-                await backfill.RunAsync(request, command.RequestedBy, cancellationToken);
+                await backfill.RunAsync(request, command.RequestedBy, command.CommandId, cancellationToken);
                 break;
         }
     }

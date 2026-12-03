@@ -30,7 +30,7 @@ export async function register(page: Page, user = uniqueUser(), timeout?: number
 
 export async function logout(page: Page) {
   await page.getByRole('button', { name: /^Hesap menüsü/ }).click();
-  await page.getByRole('menuitem', { name: 'Çıkış yap' }).click();
+  await page.getByRole('menuitem', { name: 'Çıkış yap', exact: true }).click();
   await expect(page).toHaveURL('/login');
 }
 

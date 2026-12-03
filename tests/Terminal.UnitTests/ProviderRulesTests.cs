@@ -1,7 +1,10 @@
+using System.Text.Json;
+using Confluent.Kafka;
 using Shouldly;
 using Terminal.Contracts.Market;
 using Terminal.MarketWorker.Providers.Alpaca;
 using Terminal.MarketWorker.Providers.Apinoktam;
+using Terminal.Modules.MarketRead.Providers;
 using Xunit;
 
 namespace Terminal.UnitTests;
@@ -9,6 +12,49 @@ namespace Terminal.UnitTests;
 public sealed class ProviderRulesTests
 {
     private static readonly DateTimeOffset T0 = new(2026, 11, 2, 14, 30, 0, TimeSpan.Zero);
+
+    [Fact]
+    public void A_backfill_command_carries_its_page_cap_and_one_sent_before_caps_existed_still_reads()
+    {
+        var command = new OpsCommand
+        {
+            CommandId = Guid.NewGuid(),
+            Kind = OpsCommandKind.AlpacaBackfill,
+            Scope = "live",
+            RequestedAt = T0,
+            Backfill = new BackfillRequest(["AAPL"], BarIntervals.OneDay, T0.AddYears(-2), T0, MaxPages: 1),
+        };
+
+        var json = JsonSerializer.Serialize(command, OpsJsonContext.Default.OpsCommand);
+        JsonSerializer.Deserialize(json, OpsJsonContext.Default.OpsCommand)!.Backfill!.MaxPages.ShouldBe(1);
+
+        var older = json.Replace(",\"maxPages\":1", "", StringComparison.Ordinal);
+        older.ShouldNotContain("maxPages");
+        JsonSerializer.Deserialize(older, OpsJsonContext.Default.OpsCommand)!.Backfill!.MaxPages.ShouldBeNull();
+    }
+
+    [Fact]
+    public void A_user_backfill_is_refused_when_its_estimate_would_pass_the_users_share_or_everyones()
+    {
+        var limits = new UserBackfillOptions { PerUserPerDay = 20, AllUsersPerDay = 100 };
+
+        UserBackfillQuota.Refusal(limits, new QuotaUse(18, 50), 2).ShouldBeNull();
+        UserBackfillQuota.Refusal(limits, new QuotaUse(19, 50), 2).ShouldBe("user_quota", "19 spent plus 2 is past 20, though 19 is below it");
+        UserBackfillQuota.Refusal(limits, new QuotaUse(0, 99), 2).ShouldBe("shared_quota");
+        UserBackfillQuota.Refusal(limits, new QuotaUse(0, 98), 2).ShouldBeNull();
+    }
+
+    [Fact]
+    public void A_users_reservation_is_given_back_only_when_the_command_provably_never_reached_kafka()
+    {
+        static ProduceException<string, byte[]> Failed(PersistenceStatus status) =>
+            new(new Error(ErrorCode.Local_MsgTimedOut), new DeliveryResult<string, byte[]> { Status = status });
+
+        OpsCommandPublisher.NeverSent(Failed(PersistenceStatus.NotPersisted)).ShouldBeTrue();
+        OpsCommandPublisher.NeverSent(Failed(PersistenceStatus.PossiblyPersisted)).ShouldBeFalse();
+        OpsCommandPublisher.NeverSent(new OperationCanceledException()).ShouldBeFalse();
+        OpsCommandPublisher.NeverSent(new KafkaException(ErrorCode.Local_Transport)).ShouldBeFalse();
+    }
 
     [Fact]
     public void Uncovered_hull_skips_covered_edges_and_is_null_when_all_is_covered()

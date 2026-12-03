@@ -22,8 +22,16 @@ internal sealed partial class Reconciler(PaperDb db, PaperMetrics metrics, ILogg
     public const string PositionCheck = "position";
     public const string ReservedQuantityCheck = "reserved_quantity";
     public const string WatermarkName = "reconciliation";
+    public const string FullPassWatermarkName = "reconciliation.full";
     private const string LockName = "paper.reconciliation";
     private const int RelatedLimit = 20;
+
+    /// <summary>
+    /// How often a scheduled pass reads every account instead of only the changed ones. A pass that follows the
+    /// changes cannot see damage that wrote neither an order nor a ledger entry (a bug that moves a balance on its own,
+    /// a hand-made correction in the database) on an account that is otherwise quiet; the weekly full pass does.
+    /// </summary>
+    public static readonly TimeSpan FullPassInterval = TimeSpan.FromDays(7);
 
     // A write stamped before the previous pass ended may still have been committing while that pass read: this much
     // of the previous window is read again. It also absorbs clock skew between instances.
@@ -33,9 +41,9 @@ internal sealed partial class Reconciler(PaperDb db, PaperMetrics metrics, ILogg
     /// One scheduled pass, by whichever instance gets there first. The ledger, fills and orders are never purged, so
     /// checking every account each time grows with all history; a pass checks only the accounts with an order change
     /// or a ledger entry since the last one (every cash and position change writes one of the two), and every account
-    /// only the very first time. A transaction-scoped advisory lock keeps it to one instance at a time, and the shared
-    /// watermark makes the other instances skip a pass that ran less than <paramref name="minGap"/> ago.
-    /// Returns null when this instance skipped.
+    /// the very first time and then once every <see cref="FullPassInterval"/>. A transaction-scoped advisory lock keeps
+    /// it to one instance at a time, and the shared watermarks make the other instances skip a pass that ran less than
+    /// <paramref name="minGap"/> ago. Returns null when this instance skipped.
     /// </summary>
     public async Task<IReadOnlyList<Mismatch>?> RunScheduledAsync(DateTimeOffset now, TimeSpan minGap, CancellationToken cancellationToken)
     {
@@ -48,29 +56,47 @@ internal sealed partial class Reconciler(PaperDb db, PaperMetrics metrics, ILogg
             return null;
         }
 
-        var watermark = await db.JobWatermarks.SingleOrDefaultAsync(w => w.Name == WatermarkName, cancellationToken);
-        if (watermark is not null && now - watermark.CheckedUntil < minGap)
+        var watermarks = await db.JobWatermarks
+            .Where(w => w.Name == WatermarkName || w.Name == FullPassWatermarkName)
+            .ToDictionaryAsync(w => w.Name, StringComparer.Ordinal, cancellationToken);
+        var last = watermarks.GetValueOrDefault(WatermarkName);
+        if (last is not null && now - last.CheckedUntil < minGap)
         {
             return null;
         }
 
+        // A database that has never had a full pass (a new one, or one from before full passes) gets one now.
+        var lastFull = watermarks.GetValueOrDefault(FullPassWatermarkName);
+        var full = last is null || lastFull is null || now - lastFull.CheckedUntil >= FullPassInterval;
         IReadOnlyList<Mismatch> found;
-        if (watermark is null)
+        if (full)
         {
             found = await RunAsync([], cancellationToken);
-            db.JobWatermarks.Add(new JobWatermark { Name = WatermarkName, CheckedUntil = now });
+            Advance(lastFull, FullPassWatermarkName, now);
         }
         else
         {
-            var changed = await ChangedAccountsAsync(watermark.CheckedUntil - Overlap, cancellationToken);
+            var changed = await ChangedAccountsAsync(last!.CheckedUntil - Overlap, cancellationToken);
             found = changed.Length == 0 ? [] : await RunAsync(changed, cancellationToken);
-            watermark.CheckedUntil = now;
         }
 
+        Advance(last, WatermarkName, now);
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        LogPass(logger, found.Count);
+        LogPass(logger, full ? "full" : "incremental", found.Count);
         return found;
+    }
+
+    private void Advance(JobWatermark? watermark, string name, DateTimeOffset now)
+    {
+        if (watermark is null)
+        {
+            db.JobWatermarks.Add(new JobWatermark { Name = name, CheckedUntil = now });
+        }
+        else
+        {
+            watermark.CheckedUntil = now;
+        }
     }
 
     private async Task<Guid[]> ChangedAccountsAsync(DateTimeOffset since, CancellationToken cancellationToken) =>
@@ -180,8 +206,8 @@ internal sealed partial class Reconciler(PaperDb db, PaperMetrics metrics, ILogg
             .OrderByDescending(o => o.Id).Take(RelatedLimit).Select(o => o.Id)
             .ToListAsync(cancellationToken);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "reconciliation pass finished with {Count} mismatch(es)")]
-    private static partial void LogPass(ILogger logger, int count);
+    [LoggerMessage(Level = LogLevel.Information, Message = "{Kind} reconciliation pass finished with {Count} mismatch(es)")]
+    private static partial void LogPass(ILogger logger, string kind, int count);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "reconciliation mismatch ({Check}) account {AccountId} {Subject}: expected {Expected}, actual {Actual}; related ids {RelatedIds}")]
     private static partial void LogMismatch(ILogger logger, string check, Guid accountId, string subject, decimal expected, decimal actual, string relatedIds);

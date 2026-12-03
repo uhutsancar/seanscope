@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { ApiError, apiRequest, resetCsrfToken } from './client';
+import { ApiError, apiRequest, beginSession, resetCsrfToken } from './client';
+import { setSessionSignalHandlers } from './sessionSignals';
 
 const json = (status: number, body: unknown, contentType = 'application/json') =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': contentType } });
@@ -80,6 +81,29 @@ describe('apiRequest', () => {
       '/api/auth/logout',
     ]);
     expect(headerOf(3, 'X-CSRF-TOKEN')).toBe('fresh');
+  });
+
+  it('signals a 401 of the current session only, whatever the request was', async () => {
+    const unauthorized = vi.fn();
+    setSessionSignalHandlers({ unauthorized, connectionLost: vi.fn() });
+    const problem = () => json(401, { status: 401, code: 'unauthorized' }, 'application/problem+json');
+    let late: (response: Response) => void = () => undefined;
+    fetchMock
+      .mockResolvedValueOnce(problem())
+      .mockResolvedValueOnce(
+        json(403, { status: 403, code: 'forbidden_resource' }, 'application/problem+json'),
+      )
+      .mockReturnValueOnce(new Promise((resolve) => (late = resolve)));
+
+    await expect(apiRequest('/api/bars', z.unknown())).rejects.toBeInstanceOf(ApiError);
+    await expect(apiRequest('/api/admin', z.unknown())).rejects.toBeInstanceOf(ApiError);
+    const sentBefore = apiRequest('/api/quotes', z.unknown());
+    beginSession();
+    late(problem());
+    await expect(sentBefore).rejects.toBeInstanceOf(ApiError);
+
+    expect(unauthorized).toHaveBeenCalledTimes(1);
+    setSessionSignalHandlers(null);
   });
 
   it('rejects a success body that does not match the schema', async () => {

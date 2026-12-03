@@ -18,7 +18,8 @@ internal static class AuthEndpoints
         auth.MapPost("/register", RegisterAsync).RequireRateLimiting(IdentityModule.AuthRateLimitPolicy);
         auth.MapPost("/login", LoginAsync).RequireRateLimiting(IdentityModule.AuthRateLimitPolicy);
         auth.MapPost("/logout", LogoutAsync).RequireAuthorization();
-        endpoints.MapGet("/api/me", GetMe).RequireAuthorization();
+        auth.MapPost("/logout-everywhere", LogoutEverywhereAsync).RequireAuthorization();
+        endpoints.MapGet("/api/me", GetMeAsync).RequireAuthorization();
     }
 
     private static async Task<IResult> RegisterAsync(
@@ -47,7 +48,7 @@ internal static class AuthEndpoints
         }
 
         await events.PublishAsync(new UserRegistered(user.Id, time.GetUtcNow()), cancellationToken);
-        await signIn.SignInAsync(user, isPersistent: false);
+        await signIn.SignInWithClaimsAsync(user, isPersistent: false, [SessionIds.New()]);
         return TypedResults.Ok(new MeResponse(user.Id, credentials.Email));
     }
 
@@ -83,29 +84,66 @@ internal static class AuthEndpoints
             return InvalidCredentials();
         }
 
-        await signIn.SignInAsync(user, isPersistent: false);
+        await signIn.SignInWithClaimsAsync(user, isPersistent: false, [SessionIds.New()]);
         var isAdmin = (await users.GetClaimsAsync(user)).Any(claim => claim.Type == ClaimTypes.Role && claim.Value == Roles.Admin);
         return TypedResults.Ok(new MeResponse(user.Id, user.Email!, isAdmin));
     }
 
     /// <summary>
-    /// Signing out renews the security stamp, which ends every session of the account rather than only this browser's
-    /// cookie: a copied cookie is refused at its next stamp check (at most a minute, see IdentityModule) and open hub
-    /// connections are closed by HubSessionValidator, instead of both staying valid for the cookie's sliding 8 hours.
+    /// Signing out ends this session, not only this browser's cookie: a copy of the cookie is refused at its next
+    /// check (at most a minute, see IdentityModule) and the session's open hub connections are closed by
+    /// HubSessionValidator, instead of both staying valid for the cookie's sliding 8 hours. The account's other
+    /// sessions, on other devices, stay signed in.
     /// </summary>
-    private static async Task<NoContent> LogoutAsync(HttpContext context, UserManager<TerminalUser> users)
+    private static async Task<NoContent> LogoutAsync(HttpContext context, SessionStore sessions, CancellationToken cancellationToken)
     {
-        if (await users.GetUserAsync(context.User) is { } user)
+        if (SessionIds.Of(context.User) is { } sessionId)
         {
-            await users.UpdateSecurityStampAsync(user);
+            await sessions.EndAsync(sessionId, cancellationToken);
         }
 
         await context.SignOutAsync(IdentityConstants.ApplicationScheme);
         return TypedResults.NoContent();
     }
 
-    private static Ok<MeResponse> GetMe(ClaimsPrincipal principal, UserManager<TerminalUser> users) =>
-        TypedResults.Ok(new MeResponse(Guid.Parse(users.GetUserId(principal)!), users.GetUserName(principal)!, principal.IsInRole(Roles.Admin)));
+    /// <summary>Renewing the security stamp ends every session of the account, on every device, this one included.</summary>
+    private static async Task<NoContent> LogoutEverywhereAsync(
+        HttpContext context,
+        UserManager<TerminalUser> users,
+        SessionStore sessions,
+        CancellationToken cancellationToken)
+    {
+        if (await users.GetUserAsync(context.User) is { } user)
+        {
+            await users.UpdateSecurityStampAsync(user);
+        }
+
+        return await LogoutAsync(context, sessions, cancellationToken);
+    }
+
+    /// <summary>
+    /// The one request that checks the session against the database every time, however recently the cookie was
+    /// checked: the web app asks it when a live connection drops, to tell "signed out elsewhere" from a network
+    /// failure at once. Other requests rely on the cookie's periodic check.
+    /// </summary>
+    private static async Task<Results<Ok<MeResponse>, ProblemHttpResult>> GetMeAsync(
+        HttpContext context,
+        SignInManager<TerminalUser> signIn,
+        SessionStore sessions,
+        CancellationToken cancellationToken)
+    {
+        var principal = context.User;
+        if (await signIn.ValidateSecurityStampAsync(principal) is not { } user || !await sessions.IsActiveAsync(principal, cancellationToken))
+        {
+            await context.SignOutAsync(IdentityConstants.ApplicationScheme);
+            return TypedResults.Problem(
+                statusCode: StatusCodes.Status401Unauthorized,
+                title: "Oturumun sona erdi; yeniden giriş yap.",
+                extensions: new Dictionary<string, object?>(StringComparer.Ordinal) { ["code"] = ErrorCodes.Unauthorized });
+        }
+
+        return TypedResults.Ok(new MeResponse(user.Id, user.Email!, principal.IsInRole(Roles.Admin)));
+    }
 
     private static ProblemHttpResult InvalidCredentials() => TypedResults.Problem(
         statusCode: StatusCodes.Status401Unauthorized,

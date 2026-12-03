@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { signalUnauthorized } from './sessionSignals';
 
 const CSRF_HEADER = 'X-CSRF-TOKEN';
 const STATE_CHANGING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
@@ -31,10 +32,20 @@ export class ApiError extends Error {
 
 const csrfSchema = z.object({ token: z.string().min(1) });
 let csrfToken: Promise<string> | null = null;
+let sessionEpoch = 0;
 
 /** Antiforgery tokens are bound to the signed-in user, so a new one is needed after login or logout. */
 export function resetCsrfToken(): void {
   csrfToken = null;
+}
+
+/**
+ * A new session begins (sign-in, sign-out, another tab's change followed): it needs a CSRF token of its own, and a
+ * 401 to a request sent before now says nothing about it.
+ */
+export function beginSession(): void {
+  resetCsrfToken();
+  sessionEpoch++;
 }
 
 function getCsrfToken(): Promise<string> {
@@ -62,6 +73,7 @@ export async function apiRequest<T>(
   options: RequestOptions = {},
 ): Promise<T> {
   const method = options.method ?? 'GET';
+  const epoch = sessionEpoch;
   const headers = new Headers({ ...options.headers, Accept: 'application/json' });
   if (options.body !== undefined) headers.set('Content-Type', 'application/json');
   if (STATE_CHANGING_METHODS.has(method)) headers.set(CSRF_HEADER, await getCsrfToken());
@@ -79,6 +91,8 @@ export async function apiRequest<T>(
     const error = new ApiError(response.status, await readProblem(response));
     // A rejected token is stale (expired session or user switch); the next attempt fetches a fresh one.
     if (error.code === 'csrf_token_invalid') resetCsrfToken();
+    // Every request of the app comes through here, so this is where an ended session is noticed, whoever asked.
+    if (error.status === 401 && epoch === sessionEpoch) signalUnauthorized();
     throw error;
   }
   return schema.parse(response.status === 204 ? undefined : await response.json());

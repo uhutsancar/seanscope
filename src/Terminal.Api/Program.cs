@@ -23,6 +23,7 @@ builder.Services.AddKafka();
 builder.Services.AddRedis();
 builder.Services.AddApiProblemDetails();
 builder.Services.AddExceptionHandler<DependencyUnavailableHandler>();
+builder.Services.AddExceptionHandler<DatabaseConflictHandler>();
 builder.Services.AddRequestLogging();
 builder.Services.AddApiRateLimiting();
 builder.Services.AddCsrfProtection();
