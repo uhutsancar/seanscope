@@ -20,7 +20,7 @@ internal sealed partial class DependencyUnavailableHandler(ILogger<DependencyUna
             return false;
         }
 
-        LogUnavailable(logger, httpContext.Request.Path, exception);
+        LogUnavailable(logger, httpContext.Request.Path, exception.GetBaseException().Message);
         httpContext.Response.Headers.RetryAfter = RetryAfterSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
         await ProblemResponses.WriteAsync(httpContext, StatusCodes.Status503ServiceUnavailable, ErrorCodes.ServiceUnavailable, "Hizmet geçici olarak kullanılamıyor; biraz sonra tekrar deneyin.");
         return true;
@@ -40,6 +40,8 @@ internal sealed partial class DependencyUnavailableHandler(ILogger<DependencyUna
         return false;
     }
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "{Path} answered 503: a dependency is unreachable")]
-    private static partial void LogUnavailable(ILogger logger, string path, Exception exception);
+    // One line per request, without the stack: during an outage every request ends here, and the root cause (a refused
+    // connection, a table whose migration has not run) is all the line has to say.
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Path} answered 503: a dependency is unreachable ({Reason})")]
+    private static partial void LogUnavailable(ILogger logger, string path, string reason);
 }

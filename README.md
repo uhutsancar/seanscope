@@ -158,7 +158,7 @@ dotnet run --no-build --project src/Terminal.Api -- migrate   # schemas for ever
 dotnet run --no-build --project src/Terminal.Api -- seed      # instrument catalog
 ```
 
-Both commands can be run again; a second run changes nothing.
+Both commands can be run again; a second run changes nothing. In Development the API also applies pending migrations when it starts, so after pulling a new migration a restart is enough.
 
 ### 4. Run the app
 

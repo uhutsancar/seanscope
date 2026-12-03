@@ -30,8 +30,8 @@ public sealed class RequestLoggingTests(ApiFixture api)
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Ct);
         timeout.CancelAfter(LogTimeout);
         var entry = await api.Factory.Logs.WaitForAsync(e => e.Contains(probePath, StringComparison.Ordinal), timeout.Token);
-        entry.ShouldContain("Authorization: [Redacted]");
-        entry.ShouldContain("Cookie: [Redacted]");
+        entry.ShouldNotContain("Authorization");
+        entry.ShouldNotContain("Cookie");
         api.Factory.Logs.Snapshot().ShouldAllBe(e => !e.Contains(bearer) && !e.Contains(cookie) && !e.Contains(apiKey));
     }
 }

@@ -1,4 +1,5 @@
 using Terminal.Api;
+using Terminal.Api.Database;
 using Terminal.Api.Http;
 using Terminal.Hosting;
 using Terminal.Hosting.Health;
@@ -38,6 +39,7 @@ builder.Services.AddMarketReadModule(roles);
 builder.Services.AddWorkspaceModule();
 builder.Services.AddPaperTradingModule(roles);
 builder.Services.AddAlertsModule(roles);
+builder.Services.LogDatabaseFailuresOnce();
 builder.Services.AddOutboundAllowlist();
 builder.Services.AddSingleton<ClientTelemetry>();
 builder.Services.AddTerminalTelemetry(builder.Configuration, "terminal-api");
@@ -52,6 +54,11 @@ var app = builder.Build();
 if (AdminCommands.Parse(args) is { } command)
 {
     return await AdminCommands.RunAsync(command, app.Services, app.Lifetime.ApplicationStopping);
+}
+
+if (app.Environment.IsDevelopment())
+{
+    await ModuleMigrator.MigrateOnStartAsync(app.Services, app.Logger, app.Lifetime.ApplicationStopping);
 }
 
 app.UseExceptionHandler();
