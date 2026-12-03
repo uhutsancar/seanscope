@@ -15,7 +15,7 @@ public sealed class AuthRateLimitOptions
 {
     public const string Section = "RateLimiting:Auth";
 
-    // plan-00 §13: 10 sign-in/registration attempts per IP per minute. Only the local E2E stack raises it,
+    // 10 sign-in/registration attempts per IP per minute. Only the local E2E stack raises it,
     // because every browser test shares 127.0.0.1 behind the Vite proxy.
     [Range(1, 10_000)]
     public int PermitsPerMinute { get; init; } = 10;
@@ -25,7 +25,7 @@ public sealed class OrderRateLimitOptions
 {
     public const string Section = "RateLimiting:Orders";
 
-    // plan-00 §13: 30 order placements per user per minute.
+    // 30 order placements per user per minute.
     [Range(1, 10_000)]
     public int PermitsPerMinute { get; init; } = 30;
 }
@@ -34,14 +34,14 @@ public sealed class ProviderActionRateLimitOptions
 {
     public const string Section = "RateLimiting:ProviderActions";
 
-    // plan-05 §4: the chart's "load missing history" button, per user; every accepted request may cost budget.
+    // The chart's "load missing history" button, per user; every accepted request may cost budget.
     [Range(1, 10_000)]
     public int PermitsPerMinute { get; init; } = 3;
 }
 
 internal static class RateLimiting
 {
-    // plan-07 §2: the browser sends one telemetry batch every 30 s; a few spare permits cover page reloads.
+    // The browser sends one telemetry batch every 30 s; a few spare permits cover page reloads.
     private const int ClientTelemetryPermitsPerMinute = 6;
     private static readonly TimeSpan Window = TimeSpan.FromMinutes(1);
 

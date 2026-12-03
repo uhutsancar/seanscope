@@ -22,7 +22,7 @@ internal readonly record struct CrossingOutcome(bool Triggered, string? Side, st
 }
 
 /// <summary>
-/// plan-06 §1 threshold crossing. A price at the threshold counts as above. The first price an alert sees only
+/// Threshold crossing. A price at the threshold counts as above. The first price an alert sees only
 /// records the side. An auto alert in cooldown keeps tracking the side, so once the cooldown is over the next
 /// crossing in its direction triggers again; crossing back after the cooldown shows it as armed.
 /// </summary>

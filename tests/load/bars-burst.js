@@ -1,4 +1,4 @@
-// plan-07 §3 scenario 2: 500 users open 4 charts each within 10 seconds.
+// 500 users open 4 charts each within 10 seconds.
 import http from 'k6/http';
 import { check, sleep } from 'k6';
 import exec from 'k6/execution';
@@ -32,7 +32,7 @@ export default function (data) {
   const charts = zipfPick(data.ids.length, CHARTS_PER_USER, random).map((index) => ({
     method: 'GET',
     url: `${API}/api/bars?instrumentId=${data.ids[index]}&interval=${INTERVALS[Math.floor(random() * INTERVALS.length)]}&limit=${PAGE_LIMIT}`,
-    params: { jar: new http.CookieJar(), headers: { Cookie: cookieHeader(user) }, tags: { name: 'bars' } },
+    params: { jar: new http.CookieJar(), headers: { Cookie: cookieHeader(user), 'Accept-Encoding': 'br, gzip' }, tags: { name: 'bars' } },
   }));
   for (const response of http.batch(charts)) {
     check(response, { 'bars 200': (r) => r.status === 200 });

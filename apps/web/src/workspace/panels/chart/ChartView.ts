@@ -130,7 +130,7 @@ export class ChartView implements BarSink {
     }
   }
 
-  /** plan-06 §1: every alert set on the shown instrument is a dashed horizontal line. */
+  /** Every alert set on the shown instrument is a dashed horizontal line. */
   setAlertLines(prices: readonly number[]): void {
     this.alertPrices = prices;
     this.drawAlertLines();

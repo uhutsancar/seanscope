@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Terminal.Modules.MarketRead;
 
-/// <summary>plan-00 §9: the request budget of one provider in one scope. Written only by the worker's atomic UPDATE.</summary>
+/// <summary>The request budget of one provider in one scope. Written only by the worker's atomic UPDATE.</summary>
 internal sealed class ProviderBudget
 {
     public required string Provider { get; init; }
@@ -26,7 +26,7 @@ internal sealed class ProviderRequestLogEntry
     public int Remaining { get; init; }
 }
 
-/// <summary>plan-05 §3: why a provider is not being asked (circuit, invalid key) and when data last arrived.</summary>
+/// <summary>Why a provider is not being asked (circuit, invalid key) and when data last arrived.</summary>
 internal sealed class ProviderStateRow
 {
     public required string Provider { get; init; }
@@ -40,7 +40,7 @@ internal sealed class ProviderStateRow
     public DateTimeOffset UpdatedAt { get; init; }
 }
 
-/// <summary>plan-05 §4: a range of provider history already loaded, so it is never requested twice.</summary>
+/// <summary>A range of provider history already loaded, so it is never requested twice.</summary>
 internal sealed class BarCoverage
 {
     public Guid InstrumentId { get; init; }
@@ -66,7 +66,7 @@ internal sealed class BackfillRun
     public string? Detail { get; init; }
 }
 
-/// <summary>plan-00 §7: apinoktam snapshots kept as a sampled price line, never as candles.</summary>
+/// <summary>Apinoktam snapshots kept as a sampled price line, never as candles.</summary>
 internal sealed class PriceSample
 {
     public Guid InstrumentId { get; init; }

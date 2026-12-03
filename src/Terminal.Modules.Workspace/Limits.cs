@@ -1,6 +1,6 @@
 namespace Terminal.Modules.Workspace;
 
-// plan-00 §13. WatchlistsPerUser has no plan value and is a chosen default.
+// Per-user workspace limits. WatchlistsPerUser is a chosen default.
 internal static class Limits
 {
     public const int NameMaxLength = 40;

@@ -1,5 +1,6 @@
 using Npgsql;
 using Shouldly;
+using StackExchange.Redis;
 using Terminal.Hosting;
 using Xunit;
 
@@ -15,6 +16,15 @@ public sealed class TransientRetryTests
             new NpgsqlException("The operation has timed out", new TimeoutException()));
 
         TransientRetry.IsTransient(wrapped).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void A_redis_out_of_memory_refusal_is_transient()
+    {
+        var refused = new RedisServerException(
+            RedisErrorKind.OutOfMemory, CommandFlags.None, "OOM command not allowed when used memory > 'maxmemory'.");
+
+        TransientRetry.IsTransient(refused).ShouldBeTrue();
     }
 
     [Fact]

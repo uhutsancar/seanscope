@@ -52,7 +52,7 @@ internal sealed class SimulatedInstrument
 }
 
 /// <summary>
-/// The synthetic market (plan-03 §2): prices follow geometric Brownian motion and are snapped to the tick table;
+/// The synthetic market: prices follow geometric Brownian motion and are snapped to the tick table;
 /// every instrument draws from its own generator seeded by hash(Synthetic:Seed, instrumentId), so a run is reproducible.
 /// </summary>
 internal sealed class SyntheticMarket
@@ -64,7 +64,7 @@ internal sealed class SyntheticMarket
     private readonly Dictionary<Guid, SimulatedInstrument> instruments;
     private readonly TickSizeTable ticks;
 
-    // Only markets whose provider is synthetic (plan-00 §12) are simulated; the others only lend their calendar.
+    // Only markets whose provider is synthetic are simulated; the others only lend their calendar.
     public SyntheticMarket(CatalogSnapshot catalog, int seed, bool alwaysOpen, IReadOnlySet<string> simulatedMarkets)
     {
         ticks = catalog.Ticks;

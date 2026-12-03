@@ -13,7 +13,7 @@ namespace Terminal.Hosting;
 public sealed class PermanentMessageException(string reason) : Exception(reason);
 
 /// <summary>
-/// plan-06 §2, shared by the Kafka consumers: a transient failure is retried in place up to five times with
+/// Shared by the Kafka consumers: a transient failure is retried in place up to five times with
 /// exponential backoff and jitter while the offset stays put; if it still fails, the exception reaches
 /// TransientRetry, which rebuilds the consumer from the committed offset. A permanent failure goes to dlq.v1 with
 /// its origin and the offset moves on.

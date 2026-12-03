@@ -1,4 +1,4 @@
-// Shared helpers for the plan-07 k6 scenarios. Synthetic mode only: every request goes to the local stack.
+// Shared helpers for the k6 scenarios. Synthetic mode only: every request goes to the local stack.
 // Cookies travel in an explicit Cookie header: the API marks them Secure, and behind the nginx container the
 // hop is plain HTTP, where a cookie jar would withhold them.
 import http from 'k6/http';

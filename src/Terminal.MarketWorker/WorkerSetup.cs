@@ -23,6 +23,7 @@ public static class WorkerSetup
         services.AddSingleton<BarRepository>();
         services.AddSingleton<BarStateCache>();
         services.AddSingleton<BarFlusher>();
+        services.AddSingleton<QuoteConflator>();
         services.AddSingleton<MarketProducer>();
         services.AddSingleton<SyntheticTicker>();
         services.AddSingleton<SyntheticAdapter>();
@@ -34,6 +35,7 @@ public static class WorkerSetup
         // Registration order is start order: the bootstrap finishes (catalogue, backfill) before anything consumes.
         services.AddHostedService<MarketBootstrap>();
         services.AddHostedService<FeedProducerService>();
+        services.AddHostedService<LiveQuotePublisher>();
         services.AddHostedService<BarBuilderService>();
         services.AddHostedService<QuoteCacheService>();
         services.AddHostedService<FeedHeartbeatService>();
@@ -44,7 +46,7 @@ public static class WorkerSetup
     }
 }
 
-/// <summary>plan-03 §7: the worker is ready only while it keeps producing during an open session.</summary>
+/// <summary>The worker is ready only while it keeps producing during an open session.</summary>
 internal sealed class ProductionHealthCheck(MarketState state, TimeProvider time) : IHealthCheck
 {
     private static readonly TimeSpan MaxSilence = TimeSpan.FromSeconds(30);

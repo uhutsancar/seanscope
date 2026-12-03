@@ -1,4 +1,4 @@
-// plan-05 acceptance 15: the built bundle must not carry provider key names or values. Run after `pnpm build`.
+// The built bundle must not carry provider key names or values. Run after `pnpm build`.
 // Key values are read from the repository .env when present and are never printed, only reported as found.
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';

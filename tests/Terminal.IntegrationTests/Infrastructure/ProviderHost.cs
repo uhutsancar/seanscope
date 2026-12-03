@@ -10,6 +10,7 @@ using worker::Terminal.MarketWorker.Bars;
 using worker::Terminal.MarketWorker.Catalog;
 using worker::Terminal.MarketWorker.Kafka;
 using worker::Terminal.MarketWorker.Providers;
+using worker::Terminal.MarketWorker.Quotes;
 
 namespace Terminal.IntegrationTests.Infrastructure;
 
@@ -70,6 +71,7 @@ internal static class ProviderHost
         builder.Services.AddKafka();
         builder.Services.AddRedis();
         builder.Services.AddSingleton<WorkerCatalog>();
+        builder.Services.AddSingleton<QuoteConflator>();
         builder.Services.AddSingleton<MarketProducer>();
         builder.Services.AddSingleton<BarRepository>();
         builder.Services.AddProviders();

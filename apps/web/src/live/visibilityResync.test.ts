@@ -8,7 +8,7 @@ function setVisibility(state: DocumentVisibilityState) {
   document.dispatchEvent(new Event('visibilitychange'));
 }
 
-describe('background tab resync (plan-06 §4)', () => {
+describe('background tab resync', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();

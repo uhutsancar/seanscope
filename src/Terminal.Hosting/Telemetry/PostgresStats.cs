@@ -22,7 +22,7 @@ public static class PostgresStatsSetup
 }
 
 /// <summary>
-/// plan-07 §2: lock waits from pg_stat_activity and the slowest statements from pg_stat_statements, sampled every
+/// Lock waits from pg_stat_activity and the slowest statements from pg_stat_statements, sampled every
 /// 15 s. Pool usage comes from Npgsql's own meter. pg_stat_statements needs shared_preload_libraries; without it only
 /// the lock gauges report.
 /// </summary>

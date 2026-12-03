@@ -8,7 +8,7 @@ using Terminal.Modules.Alerts.Messaging;
 namespace Terminal.Modules.Alerts.Engine;
 
 /// <summary>
-/// plan-06 §1 single trigger: one transaction holds the inbox row, the alert_events insert, the alert update and the
+/// Single trigger: one transaction holds the inbox row, the alert_events insert, the alert update and the
 /// AlertTriggered outbox row. The alert row is locked and re-evaluated from the database, so the engine's memory
 /// only decides what to look at, never the outcome. A redelivered quote hits the inbox and changes nothing.
 /// </summary>

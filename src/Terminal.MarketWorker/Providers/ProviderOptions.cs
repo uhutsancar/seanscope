@@ -15,7 +15,7 @@ public sealed class ApinoktamOptions
 
     public TimeSpan PollInterval { get; init; } = MinPollInterval;
 
-    /// <summary>plan-05 §3: a new call is made only after this long since the last successful one.</summary>
+    /// <summary>A new call is made only after this long since the last successful one.</summary>
     public TimeSpan MinRefreshSpacing { get; init; } = TimeSpan.FromSeconds(60);
 
     /// <summary>A refresh that finds another one running waits this long for it instead of calling the provider.</summary>
@@ -34,7 +34,7 @@ public sealed class AlpacaOptions
 
     public string SecretKey { get; init; } = "";
 
-    [AllowedValues(IexFeed, ErrorMessage = "Only Alpaca:Feed=iex is supported (plan-05 §4).")]
+    [AllowedValues(IexFeed, ErrorMessage = "Only Alpaca:Feed=iex is supported.")]
     public string Feed { get; init; } = IexFeed;
 
     [Range(1, 50)]

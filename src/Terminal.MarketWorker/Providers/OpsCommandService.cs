@@ -9,7 +9,7 @@ using Terminal.MarketWorker.Providers.Apinoktam;
 namespace Terminal.MarketWorker.Providers;
 
 /// <summary>
-/// plan-05 §3, §4: refresh and backfill commands from the API (ops.commands.v1). Workers of one budget scope share
+/// Refresh and backfill commands from the API (ops.commands.v1). Workers of one budget scope share
 /// the consumer group ops-commands-{scope}, so each command runs on one of them; a command of another scope, or one
 /// older than two minutes, is dropped rather than spending budget late or in the wrong place.
 /// </summary>

@@ -175,7 +175,7 @@ internal sealed class BarRepository(NpgsqlDataSource dataSource)
     }
 
     /// <summary>
-    /// plan-00 §7: a provider bar replaces whatever is stored for its bucket, trade-built or older provider data,
+    /// A provider bar replaces whatever is stored for its bucket, trade-built or older provider data,
     /// without adding to it; replacing bumps the revision. Trade upserts never overwrite a provider row.
     /// </summary>
     public async Task<IReadOnlyList<StoredBar>> UpsertProviderBarsAsync(

@@ -3,15 +3,21 @@ using Terminal.Hosting.Telemetry;
 
 namespace Terminal.Modules.MarketRead;
 
-/// <summary>plan-07 §2 metrics of the read side: live fan-out, SignalR clients, the Redis cache and bar pages.</summary>
+/// <summary>Where a bar page came from: the result tag of bars_page_requests_total.</summary>
+internal static class BarPageSource
+{
+    public const string Cached = "cached";
+    public const string Shared = "shared";
+    public const string Loaded = "loaded";
+}
+
+/// <summary>Metrics of the read side: live fan-out, SignalR clients, the Redis cache and bar pages.</summary>
 internal sealed class MarketReadMetrics
 {
     public const string MeterName = "Terminal.MarketRead";
     private const double MillisecondsPerSecond = 1000;
     private static readonly KeyValuePair<string, object?> HitTag = new("result", "hit");
     private static readonly KeyValuePair<string, object?> MissTag = new("result", "miss");
-    private static readonly KeyValuePair<string, object?> SharedTag = new("result", "shared");
-    private static readonly KeyValuePair<string, object?> LoadedTag = new("result", "loaded");
 
     private readonly Histogram<double> eventAge;
     private readonly Histogram<double> ingestToClient;
@@ -20,6 +26,7 @@ internal sealed class MarketReadMetrics
     private readonly Counter<long> resyncs;
     private readonly Counter<long> cacheLookups;
     private readonly Counter<long> barPages;
+    private readonly Counter<long> fanoutConsumed;
     private readonly TimeProvider time;
     private Func<int> connections = () => 0;
     private Func<IEnumerable<(string Feed, string Status, long HeartbeatAtMs)>> feeds = () => [];
@@ -35,7 +42,8 @@ internal sealed class MarketReadMetrics
         slowClients = meter.CreateCounter<long>("signalr_slow_clients_total", description: "Send queue overflows (oldest updates dropped).");
         resyncs = meter.CreateCounter<long>("signalr_resync_total", description: "Resync requests sent to clients.");
         cacheLookups = meter.CreateCounter<long>("redis_cache_lookups_total", description: "Redis cache reads by cache and hit/miss.");
-        barPages = meter.CreateCounter<long>("bars_page_requests_total", description: "Bar page requests: shared an in-flight query or loaded one.");
+        barPages = meter.CreateCounter<long>("bars_page_requests_total", description: "Bar page requests: from the settled-page cache, sharing an in-flight query or loaded.");
+        fanoutConsumed = meter.CreateCounter<long>("fanout_messages_consumed_total", description: "Messages the live fan-out read from Kafka, by topic, watched or not.");
         meter.CreateObservableGauge("signalr_connections", () => connections(), description: "Open market hub connections.");
         meter.CreateObservableGauge("market_feed_status", ObserveFeedStatus, description: "1 for each feed's current status (live, stale, closed, disconnected, ...).");
         meter.CreateObservableGauge("market_feed_heartbeat_age_seconds", ObserveHeartbeatAge, "s", "Time since the worker's last feed heartbeat.");
@@ -68,7 +76,9 @@ internal sealed class MarketReadMetrics
     public void RecordCacheLookup(string cache, bool hit) =>
         cacheLookups.Add(1, new KeyValuePair<string, object?>("cache", cache), hit ? HitTag : MissTag);
 
-    public void RecordBarPage(bool shared) => barPages.Add(1, shared ? SharedTag : LoadedTag);
+    public void RecordFanoutConsumed(string topic) => fanoutConsumed.Add(1, new KeyValuePair<string, object?>("topic", topic));
+
+    public void RecordBarPage(string source) => barPages.Add(1, new KeyValuePair<string, object?>("result", source));
 
     private IEnumerable<Measurement<int>> ObserveFeedStatus() => feeds().Select(feed => new Measurement<int>(
         1, new KeyValuePair<string, object?>("feed", feed.Feed), new KeyValuePair<string, object?>("status", feed.Status)));

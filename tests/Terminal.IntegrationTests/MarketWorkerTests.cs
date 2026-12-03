@@ -11,7 +11,7 @@ using Xunit;
 namespace Terminal.IntegrationTests;
 
 /// <summary>
-/// plan-03 acceptance 3 with the real worker against Kafka, Redis and PostgreSQL containers. The clock runs six
+/// The bar builder with the real worker against Kafka, Redis and PostgreSQL containers. The clock runs six
 /// times faster, so a synthetic minute passes in ten seconds. One class: the tests share the bar-builder group.
 /// </summary>
 [CollectionDefinition(nameof(MarketWorkerTests), DisableParallelization = true)]

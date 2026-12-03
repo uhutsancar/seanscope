@@ -14,14 +14,15 @@ public sealed class ErrorResponseTests(ApiFixture api)
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    // plan-06 §3: an unreachable database is a defined outage (503 + Retry-After), no longer an unhandled 500.
+    // An unreachable database is a defined outage (503 + Retry-After), no longer an unhandled 500.
     [Fact]
     public async Task Unreachable_database_returns_503_problem_with_retry_after_and_no_internal_details()
     {
         await using var factory = new TerminalApiFactory(TerminalApiFactory.UnreachableDatabase, api.Messaging);
         using var session = factory.CreateSession("10.254.0.1");
 
-        using var response = await session.LoginAsync(TestUser.CreateUnique(), Ct);
+        // The first request is already an outage: the CSRF token's signing keys are stored in the database.
+        using var response = await session.GetAsync("/api/auth/csrf", Ct);
 
         response.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
         response.Headers.RetryAfter.ShouldNotBeNull();

@@ -19,7 +19,7 @@ interface SampledPriceChartProps {
 }
 
 /**
- * plan-05 §3: BIST in apinoktam mode has no real candle history and synthetic bars are not mixed in. The chart
+ * BIST in apinoktam mode has no real candle history and synthetic bars are not mixed in. The chart
  * says so and draws only the sampled snapshot prices as a labelled line.
  */
 export function SampledPriceChart({ instrumentId, symbol }: SampledPriceChartProps) {

@@ -16,7 +16,7 @@ internal static class BarBuckets
     private static readonly IReadOnlyList<string> IntradayDerived =
         [BarIntervals.FiveMinutes, BarIntervals.FifteenMinutes, BarIntervals.OneHour];
 
-    /// <summary>plan-00 §7: Alpaca's daily bar comes from the provider (1Day, `d`), never from its minutes.</summary>
+    /// <summary>Alpaca's daily bar comes from the provider (1Day, `d`), never from its minutes.</summary>
     public static IReadOnlyList<string> DerivedFor(string feed) => feed == Feeds.AlpacaIex ? IntradayDerived : Derived;
 
     public static Bucket For(string interval, DateTimeOffset time, MarketCalendar calendar)

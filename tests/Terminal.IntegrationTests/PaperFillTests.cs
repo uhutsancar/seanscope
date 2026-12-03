@@ -13,7 +13,7 @@ using Xunit;
 
 namespace Terminal.IntegrationTests;
 
-/// <summary>plan-04 acceptance 4, 6, 7, 10, 11 and 12: fills, cancels and expiry against real PostgreSQL.</summary>
+/// <summary>Fills, cancels and expiry against real PostgreSQL.</summary>
 public sealed class PaperFillTests(ApiFixture api)
 {
     private const int RaceRounds = 100;

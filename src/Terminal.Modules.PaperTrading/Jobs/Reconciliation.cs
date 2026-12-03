@@ -12,7 +12,7 @@ internal sealed record MismatchRow(Guid AccountId, string Subject, decimal Expec
 internal sealed record Mismatch(string Check, Guid AccountId, string Subject, decimal Expected, decimal Actual, IReadOnlyList<Guid> RelatedIds);
 
 /// <summary>
-/// plan-04 §7. Read-only: a mismatch is logged with the ids involved and counted, never repaired or deleted.
+/// Paper account reconciliation. Read-only: a mismatch is logged with the ids involved and counted, never repaired or deleted.
 /// Balance must equal the cash ledger, reserves the open orders' remaining reserve, positions the net fills.
 /// </summary>
 internal sealed partial class Reconciler(PaperDb db, PaperMetrics metrics, ILogger<Reconciler> logger)

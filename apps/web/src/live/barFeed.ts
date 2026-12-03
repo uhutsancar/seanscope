@@ -21,7 +21,7 @@ export interface BarSource {
 export interface BarSink {
   setData: (bars: readonly Bar[]) => void;
   update: (bar: Bar, historical: boolean) => void;
-  /** Called before setData with the holes found so far (plan-06 §4). */
+  /** Called before setData with the holes found so far. */
   setGaps?: (gaps: readonly BarGap[]) => void;
 }
 
@@ -53,7 +53,7 @@ interface Generation {
 }
 
 /**
- * plan-03 §6 history + live merge for one chart. Each symbol/interval change starts a new generation: the old
+ * History + live merge for one chart. Each symbol/interval change starts a new generation: the old
  * one's requests are aborted and its late responses and pushes no longer match, so they are dropped. Subscribe goes
  * out before the snapshot request; pushes wait in a bounded buffer and only those newer than asOfSeq are applied.
  */

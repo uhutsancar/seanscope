@@ -1,4 +1,4 @@
-// plan-07 §3 scenarios 1 and 3.
+// Live fan-out, optionally with order load.
 //   Fan-out:            k6 run fanout.js                       (2,000 connections x 30 symbols, 15 min)
 //   Market open:        k6 run -e ORDERS=1 fanout.js           (orders from 200 users during the fan-out)
 //   Orders baseline:    k6 run -e FANOUT=0 -e ORDERS=1 fanout.js

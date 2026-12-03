@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { z } from 'zod';
 import { apiRequest } from '../api/client';
 
-/** plan-07 §2: a quarter of clicks are timed to the next painted frame and sent in batches; numbers only. */
+/** A quarter of clicks are timed to the next painted frame and sent in batches; numbers only. */
 export const SAMPLE_RATE = 0.25;
 export const FLUSH_INTERVAL_MS = 30_000;
 export const MAX_BATCH = 50;

@@ -12,7 +12,7 @@ using Xunit;
 
 namespace Terminal.IntegrationTests;
 
-/// <summary>plan-05 acceptance 10 and 11: one right per page, the page cap, coverage, and feed=iex on every request.</summary>
+/// <summary>One right per page, the page cap, coverage, and feed=iex on every request.</summary>
 public sealed class AlpacaBackfillTests(ApiFixture api) : IAsyncLifetime
 {
     private static readonly DateTimeOffset To = new(2026, 11, 25, 16, 0, 0, TimeSpan.Zero);

@@ -6,7 +6,7 @@ using Xunit;
 
 namespace Terminal.IntegrationTests;
 
-/// <summary>plan-03 acceptance 3: the sequence-checked Lua write never lets an older value replace a newer one.</summary>
+/// <summary>The sequence-checked Lua write never lets an older value replace a newer one.</summary>
 public sealed class RedisSequenceTests(ApiFixture api)
 {
     private const int ConcurrentWriters = 200;

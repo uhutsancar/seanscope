@@ -11,7 +11,7 @@ using Terminal.Modules.PaperTrading.Data;
 namespace Terminal.Modules.PaperTrading.Messaging;
 
 /// <summary>
-/// plan-04 §4 account fan-out, the plan-03 way: each API instance reads paper.orders.v1 with a group of its own from
+/// Account fan-out, the same way as the market fan-out: each API instance reads paper.orders.v1 with a group of its own from
 /// the latest offset and signals the account's SignalR group. A repeated event is just a second refetch hint.
 /// </summary>
 internal sealed partial class AccountFanout(

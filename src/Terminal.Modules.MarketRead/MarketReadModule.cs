@@ -15,7 +15,7 @@ public static class MarketReadModule
 {
     private const long MaxHubMessageBytes = 32 * 1024;
 
-    public static IServiceCollection AddMarketReadModule(this IServiceCollection services)
+    public static IServiceCollection AddMarketReadModule(this IServiceCollection services, ApiRoles roles)
     {
         services.AddDbContext<MarketReadDb>((provider, options) => options
             .UseNpgsql(provider.GetRequiredService<NpgsqlDataSource>(), MarketReadDb.ConfigureNpgsql)
@@ -30,10 +30,35 @@ public static class MarketReadModule
         services.AddSingleton<BarPageGate>();
         services.AddSingleton<MarketReadMetrics>();
         services.AddSingleton<LiveSubscriptions>();
+        services.AddOptions<MarketHubOptions>()
+            .BindConfiguration(MarketHubOptions.Section)
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+        services.AddSingleton<HubConnectionCounter>();
+        services.AddOptions<BarRetentionOptions>()
+            .BindConfiguration(BarRetentionOptions.Section)
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+        services.AddScoped<MinuteBarRetention>();
         services.AddSingleton<FeedStatusMonitor>();
-        services.AddHostedService(provider => provider.GetRequiredService<FeedStatusMonitor>());
-        services.AddHostedService<MarketFanout>();
-        services.AddHostedService<UsDemandPublisher>();
+        // Feed status labels hub messages (live) and REST quotes and provider status (http); it is one Redis read
+        // every two seconds, so it runs wherever either is served.
+        if ((roles & (ApiRoles.Http | ApiRoles.Live)) != 0)
+        {
+            services.AddHostedService(provider => provider.GetRequiredService<FeedStatusMonitor>());
+        }
+
+        if (roles.HasFlag(ApiRoles.Live))
+        {
+            services.AddHostedService<MarketFanout>();
+            services.AddHostedService<UsDemandPublisher>();
+        }
+
+        if (roles.HasFlag(ApiRoles.Background))
+        {
+            services.AddHostedService<MinuteBarRetentionJob>();
+        }
+
         services.AddSignalR(options => options.MaximumReceiveMessageSize = MaxHubMessageBytes).AddMessagePackProtocol();
         return services;
     }
@@ -46,6 +71,11 @@ public static class MarketReadModule
         TickSizeEndpoints.Map(endpoints);
         ProviderStatusEndpoints.Map(endpoints);
         ProviderCommandEndpoints.Map(endpoints);
+        return endpoints;
+    }
+
+    public static IEndpointRouteBuilder MapMarketReadHubs(this IEndpointRouteBuilder endpoints)
+    {
         endpoints.MapHub<MarketHub>("/hubs/market").RequireAuthorization();
         return endpoints;
     }

@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Npgsql;
 using Terminal.Contracts.Identity;
+using Terminal.Hosting;
 using Terminal.Modules.PaperTrading.Accounts;
 using Terminal.Modules.PaperTrading.Data;
 using Terminal.Modules.PaperTrading.Fills;
@@ -18,7 +19,7 @@ public static class PaperTradingModule
 {
     public const string OrderRateLimitPolicy = "paper-orders";
 
-    public static IServiceCollection AddPaperTradingModule(this IServiceCollection services)
+    public static IServiceCollection AddPaperTradingModule(this IServiceCollection services, ApiRoles roles)
     {
         services.AddDbContext<PaperDb>((provider, options) => options
             .UseNpgsql(provider.GetRequiredService<NpgsqlDataSource>(), PaperDb.ConfigureNpgsql)
@@ -38,11 +39,19 @@ public static class PaperTradingModule
         services.AddScoped<OrderExpiry>();
         services.AddScoped<Reconciler>();
 
-        services.AddHostedService<FillEngine>();
-        services.AddHostedService<OutboxRelay>();
-        services.AddHostedService<AccountFanout>();
-        services.AddHostedService<OrderExpiryJob>();
-        services.AddHostedService<ReconciliationJob>();
+        if (roles.HasFlag(ApiRoles.Background))
+        {
+            services.AddHostedService<FillEngine>();
+            services.AddHostedService<OutboxRelay>();
+            services.AddHostedService<OrderExpiryJob>();
+            services.AddHostedService<ReconciliationJob>();
+        }
+
+        if (roles.HasFlag(ApiRoles.Live))
+        {
+            services.AddHostedService<AccountFanout>();
+        }
+
         return services;
     }
 
@@ -50,6 +59,11 @@ public static class PaperTradingModule
     {
         OrderEndpoints.Map(endpoints);
         AccountEndpoints.Map(endpoints);
+        return endpoints;
+    }
+
+    public static IEndpointRouteBuilder MapPaperTradingHubs(this IEndpointRouteBuilder endpoints)
+    {
         endpoints.MapHub<AccountHub>("/hubs/account").RequireAuthorization();
         return endpoints;
     }

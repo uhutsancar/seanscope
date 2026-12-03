@@ -20,7 +20,7 @@ using Xunit;
 namespace Terminal.IntegrationTests;
 
 /// <summary>
-/// plan-06 §1 and test 1 and 6. Alerts the tests drive by hand use a feed no producer uses, so quotes other tests
+/// Alert engine, triggers and the alerts hub. Alerts the tests drive by hand use a feed no producer uses, so quotes other tests
 /// put on Kafka never touch them; the engine test uses its own feed name the same way.
 /// </summary>
 public sealed class AlertsTests(ApiFixture api)

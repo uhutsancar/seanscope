@@ -5,7 +5,7 @@ using Terminal.Hosting;
 
 namespace Terminal.MarketWorker.Providers.Apinoktam;
 
-/// <summary>plan-05 §3: off by default; when switched on it refreshes no more often than every five minutes.</summary>
+/// <summary>Off by default; when switched on it refreshes no more often than every five minutes.</summary>
 internal sealed class ApinoktamPolling(
     ApinoktamRefresher refresher,
     IOptions<ApinoktamOptions> options,

@@ -14,7 +14,7 @@ internal sealed record ProviderRequest(
     int DurationMs,
     int Remaining);
 
-/// <summary>plan-00 §9: every request sent is written to market.provider_request_log. Keys and URLs never are.</summary>
+/// <summary>Every request sent is written to market.provider_request_log. Keys and URLs never are.</summary>
 internal sealed partial class ProviderRequestLog(NpgsqlDataSource dataSource, ILogger<ProviderRequestLog> logger)
 {
     private static readonly TimeSpan WriteTimeout = TimeSpan.FromSeconds(3);
@@ -51,7 +51,7 @@ internal sealed partial class ProviderRequestLog(NpgsqlDataSource dataSource, IL
     private static partial void LogWriteFailed(ILogger logger, string provider, string endpoint, string outcome, string error);
 }
 
-/// <summary>plan-05 §1 metrics, on the Terminal.MarketWorker.Providers meter.</summary>
+/// <summary>Provider request metrics, on the Terminal.MarketWorker.Providers meter.</summary>
 internal sealed class ProviderMetrics
 {
     public const string MeterName = "Terminal.MarketWorker.Providers";

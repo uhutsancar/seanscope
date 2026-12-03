@@ -6,7 +6,7 @@ using Xunit;
 
 namespace Terminal.IntegrationTests;
 
-/// <summary>plan-04 acceptance 14: every other paper test ends clean; deliberately broken data is reported with its ids.</summary>
+/// <summary>Every other paper test ends clean; deliberately broken data is reported with its ids.</summary>
 public sealed class ReconciliationTests(ApiFixture api)
 {
     private readonly PaperKit kit = new(api);

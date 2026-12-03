@@ -12,7 +12,7 @@ using Xunit;
 namespace Terminal.IntegrationTests;
 
 /// <summary>
-/// plan-06 §5 tests 2 (worker half) and 5. Each test runs its own containers and a worker clock six times faster.
+/// Worker outage and failover. Each test runs its own containers and a worker clock six times faster.
 /// The minute that spans the failure is checked against the trades on Kafka themselves: the bar must hold every
 /// trade of that minute exactly once.
 /// </summary>
@@ -79,7 +79,66 @@ public sealed class WorkerFailoverTests : IDisposable
         await host.StopAsync(Ct);
     }
 
+    [Fact]
+    public async Task Bar_state_survives_a_redis_restart_and_a_takeover_without_losing_or_doubling_volume()
+    {
+        await using var stack = await ChaosStack.StartAsync(Settings, redisOnFixedPort: true);
+        var time = new AcceleratedTime(Speed);
+        var firstGate = new HoldableCommitGate();
+        using var feed = WorkerHost.Build(stack.ConnectionString, stack.Messaging, time, new OpenCommitGate(), logs, WorkerRole.FeedOnly);
+        var first = WorkerHost.Build(stack.ConnectionString, stack.Messaging, time, firstGate, logs, WorkerRole.ConsumersOnly);
+        await Task.WhenAll(feed.StartAsync(Ct), first.StartAsync(Ct));
+        await WaitForFinalBarAsync(stack, after: DateTimeOffset.UnixEpoch);
+
+        // Mid-minute Redis goes down and comes back (a restart, not a pause): the open minute's state must still be there.
+        var realStart = DateTimeOffset.UtcNow - TopicLookBack;
+        var minute = MinuteOf(time.GetUtcNow());
+        await stack.Redis.StopAsync(Ct);
+        await stack.Redis.StartAsync(Ct);
+
+        // Then a second builder takes the partitions over and the first dies without a clean commit.
+        using var second = WorkerHost.Build(stack.ConnectionString, stack.Messaging, time, new OpenCommitGate(), logs, WorkerRole.ConsumersOnly);
+        await second.StartAsync(Ct);
+        await WaitAsync(async () => await GroupMembersAsync(stack) == 2, "both bar builders own partitions");
+        firstGate.Hold();
+        await Task.Delay(TimeSpan.FromSeconds(3), Ct);
+        await first.StopAsync(Ct);
+        first.Dispose();
+
+        await AssertMinuteMatchesTradesAsync(stack, minute, realStart);
+        await Task.WhenAll(feed.StopAsync(Ct), second.StopAsync(Ct));
+    }
+
+    [Fact]
+    public async Task A_full_redis_holds_bar_commits_back_and_they_resume_without_double_volume_once_memory_frees()
+    {
+        await using var stack = await ChaosStack.StartAsync(Settings);
+        var time = new AcceleratedTime(Speed);
+        using var host = WorkerHost.Build(stack.ConnectionString, stack.Messaging, time, new OpenCommitGate(), logs, WorkerRole.All);
+        await host.StartAsync(Ct);
+        await WaitForFinalBarAsync(stack, after: DateTimeOffset.UnixEpoch);
+
+        // Redis is made full by shrinking maxmemory below what it already holds: with noeviction every write is refused.
+        var realStart = DateTimeOffset.UtcNow - TopicLookBack;
+        var minute = MinuteOf(time.GetUtcNow());
+        await SetRedisMaxMemoryAsync(stack, "1");
+        await Task.Delay(TimeSpan.FromSeconds(5), Ct);
+        var committedWhileFull = await CommittedAsync(stack);
+        await Task.Delay(RedisOutage, Ct);
+        (await CommittedAsync(stack)).ShouldBe(committedWhileFull, "the bar builder must not move its offsets while Redis refuses writes");
+
+        await SetRedisMaxMemoryAsync(stack, TestRedis.MaxMemory);
+        await AssertMinuteMatchesTradesAsync(stack, minute, realStart);
+        await host.StopAsync(Ct);
+    }
+
     public void Dispose() => logs.Dispose();
+
+    private static async Task SetRedisMaxMemoryAsync(ChaosStack stack, string maxMemory)
+    {
+        var result = await stack.Redis.ExecAsync(["redis-cli", "CONFIG", "SET", "maxmemory", maxMemory], Ct);
+        result.Stdout.Trim().ShouldBe("OK", result.Stderr);
+    }
 
     private static DateTimeOffset MinuteOf(DateTimeOffset at) => new(at.UtcTicks - (at.UtcTicks % TimeSpan.TicksPerMinute), TimeSpan.Zero);
 

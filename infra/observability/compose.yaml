@@ -1,6 +1,6 @@
 name: market-terminal-observability
 
-# plan-07 §1. Host-run API/worker export to 127.0.0.1:OTEL_GRPC_HOST_PORT; containers on market-terminal-net
+# Host-run API/worker export to 127.0.0.1:OTEL_GRPC_HOST_PORT; containers on market-terminal-net
 # (the messaging project's network) use market-terminal-otel-collector:4317. Every port is bound to 127.0.0.1 only.
 services:
   otel-collector:

@@ -12,9 +12,11 @@ using Terminal.Modules.MarketRead.MarketData;
 namespace Terminal.Modules.MarketRead.Live;
 
 /// <summary>
-/// plan-03 §5 fan-out. Each API instance reads quotes and bars with a group of its own (api-fanout-{machine}-{pid}-{instance},
-/// latest offset) and forwards only what its own connections watch. Updates are conflated per symbol and channel to
-/// one every 250 ms; bar closes and revisions skip the window and go out at once.
+/// Market fan-out. Each API instance reads live quotes and bars with a group of its own
+/// (api-fanout-{machine}-{pid}-{instance}, latest offset) and forwards only what its own connections watch. Quotes come
+/// from market.quotes.live.v1, already conflated to one per instrument every 250 ms by the worker, and go out as they
+/// arrive. Open bars are conflated here per symbol and interval to one every 250 ms; bar closes and revisions skip the
+/// window and go out at once.
 /// </summary>
 internal sealed class MarketFanout(
     IOptions<KafkaOptions> kafka,
@@ -22,6 +24,7 @@ internal sealed class MarketFanout(
     FeedStatusMonitor feeds,
     InstrumentDirectory directory,
     IConnectionMultiplexer redis,
+    MarketReadMetrics metrics,
     TimeProvider time,
     ILogger<MarketFanout> logger) : BackgroundService
 {
@@ -30,7 +33,6 @@ internal sealed class MarketFanout(
     private static readonly TimeSpan PreviousCloseTtl = TimeSpan.FromMinutes(1);
 
     private readonly string groupId = KafkaSetup.InstanceGroupId("api-fanout");
-    private readonly Dictionary<string, MarketEvent> pendingQuotes = [];
     private readonly Dictionary<string, BarEvent> pendingBars = [];
     private readonly Dictionary<Guid, (decimal? Close, DateTimeOffset At)> previousCloses = [];
 
@@ -43,10 +45,9 @@ internal sealed class MarketFanout(
     private async Task ConsumeAsync(CancellationToken stoppingToken)
     {
         // A restarted run starts at the latest offset; clients learn of the gap through resync.
-        pendingQuotes.Clear();
         pendingBars.Clear();
         using var consumer = new ConsumerBuilder<string, byte[]>(KafkaSetup.ConsumerConfig(kafka.Value, groupId, AutoOffsetReset.Latest)).Build();
-        consumer.Subscribe([MarketTopics.Quotes, MarketTopics.Bars, MarketTopics.Snapshots]);
+        consumer.Subscribe([MarketTopics.QuotesLive, MarketTopics.Bars, MarketTopics.Snapshots]);
         var lastFlush = time.GetUtcNow();
         try
         {
@@ -54,12 +55,13 @@ internal sealed class MarketFanout(
             {
                 if (consumer.Consume(PollTimeout) is { } result)
                 {
-                    Route(result);
+                    metrics.RecordFanoutConsumed(result.Topic);
+                    await RouteAsync(result, stoppingToken);
                 }
 
                 if (time.GetUtcNow() - lastFlush >= ConflationWindow)
                 {
-                    await FlushAsync(stoppingToken);
+                    FlushBars();
                     lastFlush = time.GetUtcNow();
                 }
             }
@@ -70,7 +72,7 @@ internal sealed class MarketFanout(
         }
     }
 
-    private void Route(ConsumeResult<string, byte[]> result)
+    private async Task RouteAsync(ConsumeResult<string, byte[]> result, CancellationToken cancellationToken)
     {
         // The key is the instrument id: an unwatched instrument is skipped without parsing the payload.
         if (!Guid.TryParse(result.Message.Key, out var instrumentId) || !subscriptions.IsWatched(instrumentId))
@@ -84,13 +86,15 @@ internal sealed class MarketFanout(
             return;
         }
 
-        if (result.Topic == MarketTopics.Quotes)
+        if (result.Topic == MarketTopics.QuotesLive)
         {
             var quote = JsonSerializer.Deserialize(result.Message.Value, MarketJsonContext.Default.MarketEvent);
             var key = quote is null ? null : LiveChannels.QuoteGroup(quote.Feed, quote.InstrumentId);
             if (key is not null && subscriptions.HasMembers(key))
             {
-                pendingQuotes[key] = quote!;
+                var instruments = await directory.GetAsync(cancellationToken);
+                var market = instruments.TryGetValue(quote!.InstrumentId, out var instrument) ? instrument.Market : "";
+                subscriptions.Publish(key, LiveMethods.Quote, await ToMessageAsync(quote, market), quote.ReceivedAt.ToUnixTimeMilliseconds());
             }
 
             return;
@@ -142,20 +146,8 @@ internal sealed class MarketFanout(
             snapshot.ProviderSequence));
     }
 
-    private async Task FlushAsync(CancellationToken cancellationToken)
+    private void FlushBars()
     {
-        if (pendingQuotes.Count > 0)
-        {
-            var instruments = await directory.GetAsync(cancellationToken);
-            foreach (var (key, quote) in pendingQuotes)
-            {
-                var market = instruments.TryGetValue(quote.InstrumentId, out var instrument) ? instrument.Market : "";
-                subscriptions.Publish(key, LiveMethods.Quote, await ToMessageAsync(quote, market), quote.ReceivedAt.ToUnixTimeMilliseconds());
-            }
-
-            pendingQuotes.Clear();
-        }
-
         foreach (var (key, bar) in pendingBars)
         {
             subscriptions.Publish(key, LiveMethods.Bar, ToMessage(bar));

@@ -6,7 +6,7 @@ using Terminal.Hosting;
 
 namespace Terminal.Modules.MarketRead.Providers;
 
-/// <summary>The API never calls a provider: it sends the worker a command on ops.commands.v1 (plan-05 §2, §3).</summary>
+/// <summary>The API never calls a provider: it sends the worker a command on ops.commands.v1.</summary>
 internal sealed class OpsCommandPublisher(IOptions<KafkaOptions> options) : IDisposable
 {
     private static readonly TimeSpan FlushTimeout = TimeSpan.FromSeconds(5);

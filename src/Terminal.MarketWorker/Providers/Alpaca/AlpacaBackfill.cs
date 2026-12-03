@@ -20,7 +20,7 @@ internal sealed record BackfillTarget(string Symbol, AdapterInstrument Instrumen
 internal sealed record BackfillOutcome(string Status, int Pages, int Bars, string? Detail);
 
 /// <summary>
-/// plan-05 §4: loads missing 1m or 1d history for several symbols in one multi-symbol request, one budget right per
+/// Loads missing 1m or 1d history for several symbols in one multi-symbol request, one budget right per
 /// page, at most MaxPagesPerBackfill pages. Only ranges not in market.bar_coverage are asked for, and only what was
 /// really loaded is recorded there, so the same range is never requested twice.
 /// </summary>

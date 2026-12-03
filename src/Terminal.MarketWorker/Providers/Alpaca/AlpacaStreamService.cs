@@ -14,7 +14,7 @@ public sealed class ConnectionLimitException() : InvalidOperationException("Alpa
 public sealed class LeadershipLostException() : InvalidOperationException("The stream leader lock was lost.");
 
 /// <summary>
-/// plan-05 §4 live IEX stream. The free plan allows one connection, so only the worker holding the leader advisory
+/// Live IEX stream. The free plan allows one connection, so only the worker holding the leader advisory
 /// lock connects; when it dies its session ends, the lock goes with it and another worker takes over. Reconnects
 /// back off exponentially with jitter (30 s first after 406, at most 5 min) and never fetch missed history.
 /// </summary>

@@ -15,7 +15,7 @@ import {
 } from './helpers';
 import { OwnStack } from './ownStack';
 
-// plan-06 §5 test 7: the account and the chart come back to the same state after an API restart and a network cut.
+// The account and the chart come back to the same state after an API restart and a network cut.
 const stack = new OwnStack(
   process.env.E2E_RECOVERY_API_URL ?? 'https://localhost:5183',
   `http://localhost:${process.env.E2E_RECOVERY_WEB_PORT ?? '5176'}`,

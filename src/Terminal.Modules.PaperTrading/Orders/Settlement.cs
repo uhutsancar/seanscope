@@ -11,7 +11,7 @@ internal sealed record SellSettlement(decimal Trade, decimal Commission)
 }
 
 /// <summary>
-/// plan-00 §8 money rules. Reserves are kept exact (numeric(28,8)); only the market-buy buffer is rounded, upwards.
+/// Money rules. Reserves are kept exact (numeric(28,8)); only the market-buy buffer is rounded, upwards.
 /// Commission is rounded down to the kuruş/cent, so a fill can never cost more than the reserve it closes.
 /// </summary>
 internal static class Settlement

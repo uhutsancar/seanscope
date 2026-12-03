@@ -32,7 +32,7 @@ public sealed record ProvidersResponse(string Mode, IReadOnlyList<MarketFeedDto>
 public sealed record PriceSampleDto(long Time, string Price);
 
 /// <summary>
-/// plan-05 §5 "Veri kaynakları": everything comes from this installation's own records (budget counters, provider
+/// "Veri kaynakları": everything comes from this installation's own records (budget counters, provider
 /// state, the stream leader's heartbeat). Nothing here asks a provider, so the remaining budget is the app's own
 /// count, not the credit the provider's panel shows.
 /// </summary>
@@ -82,7 +82,7 @@ internal static class ProviderStatusEndpoints
         return TypedResults.Ok(new ProvidersResponse(mode.Mode, markets, providers));
     }
 
-    /// <summary>plan-05 §3: the sampled apinoktam price line, oldest first; never shown as candles.</summary>
+    /// <summary>The sampled apinoktam price line, oldest first; never shown as candles.</summary>
     private static async Task<IResult> GetSamplesAsync(Guid? instrumentId, int? limit, MarketReadDb db, CancellationToken cancellationToken)
     {
         var take = limit ?? DefaultSampleLimit;

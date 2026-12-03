@@ -13,7 +13,7 @@ using Xunit;
 
 namespace Terminal.IntegrationTests;
 
-/// <summary>plan-05 acceptance 3 (one process), 4–7 and 14, against the fake provider server.</summary>
+/// <summary>apinoktam refresh rules (one process): merging, budget, circuit and payload checks, against the fake provider server.</summary>
 public sealed class ApinoktamRefreshTests(ApiFixture api) : IAsyncLifetime
 {
     private FakeProviderServer server = null!;

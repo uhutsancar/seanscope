@@ -380,6 +380,57 @@
           "legendFormat": "{{job}}"
         }
       ]
+    },
+    {
+      "id": 9,
+      "title": "Redis bellek",
+      "type": "timeseries",
+      "description": "Kullanılan bellek ve maxmemory sınırı. Sınıra ulaşınca Redis yazmaları reddeder (noeviction); bar-builder offset ilerletmeden bekler.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "max(redis_memory_used_bytes)",
+          "legendFormat": "kullanılan"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "B",
+          "expr": "max(redis_memory_max_bytes)",
+          "legendFormat": "sınır (maxmemory)"
+        }
+      ]
     }
   ]
 }

@@ -15,7 +15,7 @@ internal sealed record Rejection(string Code, string Title);
 internal sealed record MarketCheck(Rejection? Rejection, decimal ReferencePrice);
 
 /// <summary>
-/// POST /api/paper/orders (plan-04 §3) in one short transaction: idempotency claim, account lock, reserve, order,
+/// POST /api/paper/orders in one short transaction: idempotency claim, account lock, reserve, order,
 /// ledger, outbox and the stored response commit together. Business refusals are kept as Rejected orders and
 /// stored under the key like any other answer.
 /// </summary>

@@ -244,7 +244,7 @@ describe('BarFeed merge', () => {
     ]);
   });
 
-  it('marks only the hole a resync snapshot cannot fill (plan-06 §4)', async () => {
+  it('marks only the hole a resync snapshot cannot fill', async () => {
     const { source, fetches, resync } = fakeSource();
     const gaps: BarGap[][] = [];
     const feed = new BarFeed(source, {

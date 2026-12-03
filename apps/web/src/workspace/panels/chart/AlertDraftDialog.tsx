@@ -25,7 +25,7 @@ export interface AlertDraft {
 const REARM_TEXT: Record<RearmMode, string> = { once: 'Bir kez', auto: 'Otomatik yeniden kur' };
 const DEFAULT_COOLDOWN_SECONDS = 300;
 
-/** plan-06 §1: the chart only drafts the alert; nothing is created until this dialog is confirmed. */
+/** The chart only drafts the alert; nothing is created until this dialog is confirmed. */
 export function AlertDraftDialog({ draft, onClose }: { draft: AlertDraft; onClose: () => void }) {
   const create = useCreateAlert();
   const [condition, setCondition] = useState<AlertCondition>(

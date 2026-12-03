@@ -9,7 +9,7 @@ public sealed class PaperOptions
     public const decimal MaxCommissionRate = 0.01m;
     private const int RateDecimals = 4;
 
-    /// <summary>plan-00 §8 defaults: BIST 0.04 %, US none.</summary>
+    /// <summary>Defaults: BIST 0.04 %, US none.</summary>
     public Dictionary<string, decimal> CommissionRates { get; init; } = new(StringComparer.Ordinal)
     {
         [Markets.Bist] = 0.0004m,
@@ -51,7 +51,7 @@ public sealed class FillEngineOptions
     public string GroupId { get; init; } = "paper-fill-engine";
 }
 
-/// <summary>plan-00 §6/§12: the same switch the worker reads; with it on, both markets count as open around the clock.</summary>
+/// <summary>The same switch the worker reads; with it on, both markets count as open around the clock.</summary>
 public sealed class SessionOptions
 {
     public const string Section = "Synthetic";

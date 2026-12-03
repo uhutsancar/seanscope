@@ -5,7 +5,7 @@ using Terminal.MarketWorker;
 
 var builder = WebApplication.CreateSlimBuilder(args);
 
-// The worker is the only process that may read provider keys from the shared .env (plan-00 §12).
+// The worker is the only process that may read provider keys from the shared .env.
 if (builder.Environment.IsDevelopment())
 {
     builder.Configuration.AddDotEnvFile(builder.Environment.ContentRootPath, []);

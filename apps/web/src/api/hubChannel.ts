@@ -7,9 +7,7 @@ import {
 } from '@microsoft/signalr';
 import { MessagePackHubProtocol } from '@microsoft/signalr-protocol-msgpack';
 import { useEffect, useRef } from 'react';
-
-const RECONNECT_DELAYS_MS = [0, 1_000, 2_000, 4_000, 8_000];
-const RESTART_INTERVAL_MS = 15_000;
+import { reconnectPolicy, restartDelay } from '../live/backoff';
 
 type Handlers = Record<string, (payload: unknown) => void>;
 
@@ -32,7 +30,7 @@ export function useHubChannel(url: string, handlers: Handlers, onSync: () => voi
     let stopped = false;
     const start = () => {
       hub.start().then(sync, () => {
-        if (!stopped) timer = setTimeout(start, RESTART_INTERVAL_MS);
+        if (!stopped) timer = setTimeout(start, restartDelay());
       });
     };
     for (const method of Object.keys(latest.current.handlers)) {
@@ -40,7 +38,7 @@ export function useHubChannel(url: string, handlers: Handlers, onSync: () => voi
     }
     hub.onreconnected(sync);
     hub.onclose(() => {
-      if (!stopped) timer = setTimeout(start, RESTART_INTERVAL_MS);
+      if (!stopped) timer = setTimeout(start, restartDelay());
     });
     // Deferred one tick: React StrictMode unmounts and remounts at once, and a start cancelled by stop() logs an error.
     timer = setTimeout(start, 0);
@@ -56,7 +54,7 @@ function buildHub(url: string): HubConnection {
   return new HubConnectionBuilder()
     .withUrl(url, { transport: HttpTransportType.WebSockets, skipNegotiation: true })
     .withHubProtocol(new MessagePackHubProtocol())
-    .withAutomaticReconnect(RECONNECT_DELAYS_MS)
+    .withAutomaticReconnect(reconnectPolicy())
     .configureLogging(LogLevel.Warning)
     .build();
 }

@@ -13,7 +13,7 @@ using Xunit;
 
 namespace Terminal.IntegrationTests;
 
-/// <summary>plan-04 acceptance 1–3, 5 and 13: order intake, idempotency and buying power, against real PostgreSQL.</summary>
+/// <summary>Order intake, idempotency and buying power, against real PostgreSQL.</summary>
 public sealed class PaperOrderTests(ApiFixture api)
 {
     private const string Garan = "BIST:GARAN";

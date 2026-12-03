@@ -10,7 +10,7 @@ namespace Terminal.Modules.PaperTrading.Fills;
 internal sealed record FillCandidate(Guid Id, Guid AccountId, string Currency, string Market, string Side);
 
 /// <summary>
-/// plan-04 §5: one quote against the instrument's marketable open orders, best limit first, then oldest. This is a
+/// One quote against the instrument's marketable open orders, best limit first, then oldest. This is a
 /// simulation order, not the exchange's. Every fill is its own short transaction guarded by the inbox and the
 /// deterministic execution id, so a redelivered quote changes nothing it already changed.
 /// </summary>

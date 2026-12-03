@@ -15,7 +15,7 @@ using Xunit;
 
 namespace Terminal.IntegrationTests;
 
-/// <summary>plan-03 acceptance 4 (SignalR) and 1 (no outbound HTTP while connecting and reconnecting).</summary>
+/// <summary>The market hub over SignalR, and no outbound HTTP while connecting and reconnecting.</summary>
 public sealed class MarketHubTests(ApiFixture api)
 {
     private static readonly TimeSpan DeliveryTimeout = TimeSpan.FromSeconds(30);
@@ -168,7 +168,7 @@ public sealed class MarketHubTests(ApiFixture api)
                 CorrelationId = eventId,
             };
             await producer.ProduceAsync(
-                MarketTopics.Quotes,
+                MarketTopics.QuotesLive,
                 new Message<string, byte[]>
                 {
                     Key = instrumentId.ToString(),

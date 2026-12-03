@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
@@ -11,13 +12,22 @@ namespace Terminal.Modules.Identity;
 public static class IdentityModule
 {
     public const string AuthRateLimitPolicy = "auth";
+    public const string DataProtectionApplicationName = "seanscope";
     internal const int MinPasswordLength = 10;
+    internal const int MaxFailedSignIns = 5;
+    internal static readonly TimeSpan LockoutDuration = TimeSpan.FromMinutes(15);
 
     public static IServiceCollection AddIdentityModule(this IServiceCollection services)
     {
         services.AddDbContext<IdentityDb>((provider, options) => options
             .UseNpgsql(provider.GetRequiredService<NpgsqlDataSource>(), IdentityDb.ConfigureNpgsql)
             .UseSnakeCaseNamingConvention());
+
+        // One key ring for every API instance and container, so a cookie or CSRF token issued by one is accepted by
+        // all and survives a restart. The keys are stored unencrypted, which is acceptable for this local-only project.
+        services.AddDataProtection()
+            .SetApplicationName(DataProtectionApplicationName)
+            .PersistKeysToDbContext<IdentityDb>();
 
         services
             .AddIdentityCore<TerminalUser>(options =>
@@ -28,6 +38,12 @@ public static class IdentityModule
                 options.Password.RequireLowercase = false;
                 options.Password.RequireUppercase = false;
                 options.Password.RequireNonAlphanumeric = false;
+
+                // Five wrong passwords in a row lock the account for a while, on top of the per-IP auth rate limit
+                // (which a guesser spread over many addresses would not hit).
+                options.Lockout.AllowedForNewUsers = true;
+                options.Lockout.MaxFailedAccessAttempts = MaxFailedSignIns;
+                options.Lockout.DefaultLockoutTimeSpan = LockoutDuration;
             })
             .AddEntityFrameworkStores<IdentityDb>()
             .AddSignInManager();

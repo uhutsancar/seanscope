@@ -4,11 +4,15 @@ using Confluent.Kafka;
 using Microsoft.Extensions.Options;
 using Terminal.Contracts.Market;
 using Terminal.Hosting;
+using Terminal.MarketWorker.Quotes;
 
 namespace Terminal.MarketWorker.Kafka;
 
-/// <summary>One idempotent producer for the worker; messages are keyed by instrument id (one partition per instrument).</summary>
-internal sealed partial class MarketProducer(IOptions<KafkaOptions> options, ILogger<MarketProducer> logger) : IDisposable
+/// <summary>
+/// One idempotent producer for the worker; messages are keyed by instrument id (one partition per instrument). Every
+/// raw quote is also offered to the conflator that feeds market.quotes.live.v1.
+/// </summary>
+internal sealed partial class MarketProducer(IOptions<KafkaOptions> options, QuoteConflator conflator, ILogger<MarketProducer> logger) : IDisposable
 {
     private static readonly TimeSpan FlushTimeout = TimeSpan.FromSeconds(5);
 
@@ -24,6 +28,19 @@ internal sealed partial class MarketProducer(IOptions<KafkaOptions> options, ILo
 
     /// <summary>Fire-and-forget for the high-rate feed; delivery failures are counted and logged, never thrown here.</summary>
     public void Enqueue(string topic, MarketEvent marketEvent)
+    {
+        if (topic == MarketTopics.Quotes)
+        {
+            conflator.Offer(marketEvent);
+        }
+
+        Produce(topic, marketEvent);
+    }
+
+    /// <summary>The conflated live quotes go out here, so they are not offered to the conflator again.</summary>
+    public void EnqueueLiveQuote(MarketEvent quote) => Produce(MarketTopics.QuotesLive, quote);
+
+    private void Produce(string topic, MarketEvent marketEvent)
     {
         var message = Message(marketEvent.InstrumentId, JsonSerializer.SerializeToUtf8Bytes(marketEvent, MarketJsonContext.Default.MarketEvent));
         try
@@ -64,7 +81,7 @@ internal sealed partial class MarketProducer(IOptions<KafkaOptions> options, ILo
             cancellationToken)));
     }
 
-    /// <summary>plan-05 §2: a provider payload that fails its schema goes to dlq.v1 with the provider and the reason.</summary>
+    /// <summary>A provider payload that fails its schema goes to dlq.v1 with the provider and the reason.</summary>
     public Task DeadLetterPayloadAsync(string provider, ReadOnlyMemory<byte> payload, string reason, CancellationToken cancellationToken)
     {
         var headers = new Headers

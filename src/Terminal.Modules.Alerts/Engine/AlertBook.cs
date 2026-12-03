@@ -3,7 +3,7 @@ using Terminal.Modules.Alerts.Data;
 namespace Terminal.Modules.Alerts.Engine;
 
 /// <summary>
-/// plan-06 §1 performance: the engine's in-memory alerts, per instrument and sorted by threshold. A quote only
+/// Performance: the engine's in-memory alerts, per instrument and sorted by threshold. A quote only
 /// looks at the alerts whose threshold lies between the previous price and this one, plus alerts that have not seen
 /// a price yet. Not thread-safe: only the engine's consume loop touches it.
 /// </summary>

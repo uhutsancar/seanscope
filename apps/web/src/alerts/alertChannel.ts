@@ -3,7 +3,7 @@ import { useHubChannel } from '../api/hubChannel';
 import { notify } from '../notices/noticeStore';
 import { alertKeys, alertTriggeredSchema, DIRECTION_TEXT } from './api';
 
-/** /hubs/alerts (plan-06 §1): a fired alert shows a toast and the alert list is refetched. */
+/** /hubs/alerts: a fired alert shows a toast and the alert list is refetched. */
 export function useAlertChannel(): void {
   const queryClient = useQueryClient();
   const refresh = () => void queryClient.invalidateQueries({ queryKey: alertKeys.all });

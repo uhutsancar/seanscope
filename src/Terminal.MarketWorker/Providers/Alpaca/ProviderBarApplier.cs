@@ -9,7 +9,7 @@ using Terminal.MarketWorker.Kafka;
 namespace Terminal.MarketWorker.Providers.Alpaca;
 
 /// <summary>
-/// plan-00 §7: Alpaca's official bars (raw provider bars on market.bars.v1) replace the provisional trade-built bar
+/// Alpaca's official bars (raw provider bars on market.bars.v1) replace the provisional trade-built bar
 /// instead of adding to it: the stored 1m (or 1d) bar takes the provider's values with source=provider and the next
 /// revision, the derived intraday buckets are recomputed, and the result goes back out for the API to push.
 /// </summary>

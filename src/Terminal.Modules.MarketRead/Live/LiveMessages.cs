@@ -2,7 +2,7 @@ using MessagePack;
 
 namespace Terminal.Modules.MarketRead.Live;
 
-/// <summary>plan-00 §11 states a price surface can be in; the client turns each into its label.</summary>
+/// <summary>States a price surface can be in; the client turns each into its label.</summary>
 public static class DataStatus
 {
     public const string Live = "live";
@@ -11,7 +11,7 @@ public static class DataStatus
     public const string Disconnected = "disconnected";
     public const string None = "none";
 
-    /// <summary>plan-05 §5: the provider budget is used up; the last stored data and its time stay on screen.</summary>
+    /// <summary>The provider budget is used up; the last stored data and its time stay on screen.</summary>
     public const string BudgetExhausted = "budget_exhausted";
 
     /// <summary>The last refresh failed (the reason travels on the feed status).</summary>

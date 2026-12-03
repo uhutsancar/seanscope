@@ -16,7 +16,7 @@ internal abstract record Claim
 }
 
 /// <summary>
-/// plan-04 §3: one row per (account, operation, key). The INSERT runs inside the operation's transaction, so a second
+/// One row per (account, operation, key). The INSERT runs inside the operation's transaction, so a second
 /// request with the same key waits on the unique index until the first commits, then reads the stored response.
 /// </summary>
 internal static class Idempotency

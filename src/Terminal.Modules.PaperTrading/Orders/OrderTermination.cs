@@ -10,7 +10,7 @@ namespace Terminal.Modules.PaperTrading.Orders;
 internal sealed record OrderKey(Guid Id, Guid AccountId, string Currency);
 
 /// <summary>
-/// Cancel and expiry (plan-04 §6). Both lock balance → order → position, re-read the order under its lock and act
+/// Cancel and expiry. Both lock balance → order → position, re-read the order under its lock and act
 /// only on what they find, so a fill that committed first simply leaves less to release.
 /// </summary>
 internal sealed class OrderTermination(PaperDb db, TimeProvider time)

@@ -9,7 +9,7 @@ using Terminal.Modules.PaperTrading.Orders;
 namespace Terminal.Modules.PaperTrading.Jobs;
 
 /// <summary>
-/// plan-04 §6: day orders past their session end and gtc orders past 30 days become Expired with their reserve
+/// Day orders past their session end and gtc orders past 30 days become Expired with their reserve
 /// released. Safe to run on several instances at once: each order is taken with SKIP LOCKED and re-checked.
 /// </summary>
 internal sealed class OrderExpiry(PaperDb db, OrderTermination termination)
@@ -35,7 +35,7 @@ internal sealed class OrderExpiry(PaperDb db, OrderTermination termination)
     }
 }
 
-/// <summary>Idempotency records are kept seven days (plan-04 §1); published outbox and inbox rows the same.</summary>
+/// <summary>Idempotency records are kept seven days; published outbox and inbox rows the same.</summary>
 internal static class Retention
 {
     public static async Task PurgeAsync(PaperDb db, DateTimeOffset now, CancellationToken cancellationToken)

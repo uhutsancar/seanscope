@@ -26,7 +26,7 @@ public sealed class FillCrashTests(ApiFixture api)
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    /// <summary>plan-04 acceptance 8: killed after the fill committed but before the Kafka offset did.</summary>
+    /// <summary>Killed after the fill committed but before the Kafka offset did.</summary>
     [Fact]
     public async Task A_restarted_fill_engine_reprocesses_the_quote_without_repeating_its_financial_effect()
     {

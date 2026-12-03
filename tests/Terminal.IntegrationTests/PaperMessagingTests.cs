@@ -15,7 +15,7 @@ using Xunit;
 
 namespace Terminal.IntegrationTests;
 
-/// <summary>plan-04 acceptance 9 and the SignalR half of 13: outbox republish and the per-account channel.</summary>
+/// <summary>Outbox republish and the per-account channel.</summary>
 public sealed class PaperMessagingTests(ApiFixture api)
 {
     private static readonly TimeSpan DeliveryTimeout = TimeSpan.FromSeconds(30);

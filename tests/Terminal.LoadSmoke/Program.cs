@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.Extensions.DependencyInjection;
 using Terminal.LoadSmoke;
 
-// plan-03 acceptance 7: N SignalR connections, each on M quote subscriptions, for a fixed time. Prints event age
+// N SignalR connections, each on M quote subscriptions, for a fixed time. Prints event age
 // (receive time minus the quote's asOf) percentiles and the API process's memory over the run. A measurement only.
 var options = SmokeOptions.Parse(args);
 using var handler = new HttpClientHandler

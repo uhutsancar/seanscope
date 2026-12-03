@@ -5,7 +5,7 @@ using Confluent.Kafka;
 namespace Terminal.Hosting.Telemetry;
 
 /// <summary>
-/// W3C trace context across Kafka (plan-07 §1): the producer span's id travels in a traceparent header, so an order's
+/// W3C trace context across Kafka: the producer span's id travels in a traceparent header, so an order's
 /// HTTP request, outbox publish, fan-out and SignalR send land in one trace.
 /// </summary>
 public static class MessagingTrace

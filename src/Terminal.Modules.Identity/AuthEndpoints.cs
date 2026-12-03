@@ -73,7 +73,15 @@ internal static class AuthEndpoints
             return InvalidCredentials();
         }
 
-        var check = await signIn.CheckPasswordSignInAsync(user, credentials.Password, lockoutOnFailure: false);
+        if (await users.IsLockedOutAsync(user))
+        {
+            // A locked account answers exactly like a wrong password, and Identity would skip the hash for it, so hash
+            // a dummy to keep the timing the same: neither the response nor its delay tells a guesser about the lock.
+            dummyPasswordCheck.Run(credentials.Password);
+            return InvalidCredentials();
+        }
+
+        var check = await signIn.CheckPasswordSignInAsync(user, credentials.Password, lockoutOnFailure: true);
         if (!check.Succeeded)
         {
             return InvalidCredentials();

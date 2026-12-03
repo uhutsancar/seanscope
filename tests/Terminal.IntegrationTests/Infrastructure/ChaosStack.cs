@@ -14,7 +14,7 @@ using Testcontainers.Redis;
 namespace Terminal.IntegrationTests.Infrastructure;
 
 /// <summary>
-/// plan-06 §5: a private PostgreSQL + Kafka + Redis set and API for one outage test, so pausing a container never
+/// A private PostgreSQL + Kafka + Redis set and API for one outage test, so pausing a container never
 /// disturbs other tests. Pause keeps the mapped ports, so clients reconnect to the same address afterwards.
 /// </summary>
 internal sealed class ChaosStack : IAsyncDisposable
@@ -25,8 +25,10 @@ internal sealed class ChaosStack : IAsyncDisposable
 
     private readonly PostgreSqlContainer postgres = new PostgreSqlBuilder("postgres:18.4-alpine").Build();
     private readonly KafkaContainer kafka = new KafkaBuilder("apache/kafka:4.4.0").Build();
-    private readonly RedisContainer redis = new RedisBuilder("redis:8.12.0-alpine").Build();
+    private readonly RedisContainer redis;
     private int nextIp;
+
+    private ChaosStack(RedisContainer redis) => this.redis = redis;
 
     public TerminalApiFactory Factory { get; private set; } = null!;
 
@@ -42,14 +44,21 @@ internal sealed class ChaosStack : IAsyncDisposable
 
     public MessagingEndpoints Messaging { get; private set; } = null!;
 
-    public static async Task<ChaosStack> StartAsync(IReadOnlyDictionary<string, string?> settings)
+    /// <summary><paramref name="redisOnFixedPort"/> keeps the Redis address across a stop and start.</summary>
+    public static async Task<ChaosStack> StartAsync(IReadOnlyDictionary<string, string?> settings, bool redisOnFixedPort = false)
     {
-        var stack = new ChaosStack();
+        var redisBuilder = TestRedis.Builder();
+        if (redisOnFixedPort)
+        {
+            redisBuilder = redisBuilder.WithPortBinding(TestRedis.FreePort(), RedisBuilder.RedisPort);
+        }
+
+        var stack = new ChaosStack(redisBuilder.Build());
         await Task.WhenAll(stack.postgres.StartAsync(), stack.kafka.StartAsync(), stack.redis.StartAsync());
         stack.KafkaBootstrapServers = $"{stack.kafka.Hostname}:{stack.kafka.GetMappedPublicPort(KafkaBuilder.KafkaPort)}";
         using (var admin = new AdminClientBuilder(new AdminClientConfig { BootstrapServers = stack.KafkaBootstrapServers }).Build())
         {
-            string[] topics = [MarketTopics.Trades, MarketTopics.Quotes, MarketTopics.Bars, MarketTopics.Snapshots, MarketTopics.DeadLetter, OpsTopics.Commands, PaperTopics.Orders, "alerts.triggered.v1"];
+            string[] topics = [MarketTopics.Trades, MarketTopics.Quotes, MarketTopics.QuotesLive, MarketTopics.Bars, MarketTopics.Snapshots, MarketTopics.DeadLetter, OpsTopics.Commands, PaperTopics.Orders, "alerts.triggered.v1"];
             await admin.CreateTopicsAsync(topics.Select(name => new TopicSpecification { Name = name, NumPartitions = TopicPartitions, ReplicationFactor = 1 }));
         }
 

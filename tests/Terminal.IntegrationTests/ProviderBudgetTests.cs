@@ -13,7 +13,7 @@ using Xunit;
 
 namespace Terminal.IntegrationTests;
 
-/// <summary>plan-05 acceptance 1, 2 and 8: the 500-request total holds across workers, restarts and migrations.</summary>
+/// <summary>The 500-request total holds across workers, restarts and migrations.</summary>
 public sealed class ProviderBudgetTests(ApiFixture api) : IAsyncLifetime
 {
     private FakeProviderServer server = null!;

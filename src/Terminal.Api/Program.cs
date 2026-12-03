@@ -16,6 +16,7 @@ if (builder.Environment.IsDevelopment())
     builder.Configuration.AddDotEnvFile(builder.Environment.ContentRootPath, DotEnvFile.WorkerOnlyKeyPrefixes);
 }
 
+var roles = builder.Services.AddApiRoles(builder.Configuration);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddTerminalDatabase();
 builder.Services.AddKafka();
@@ -25,15 +26,20 @@ builder.Services.AddExceptionHandler<DependencyUnavailableHandler>();
 builder.Services.AddRequestLogging();
 builder.Services.AddApiRateLimiting();
 builder.Services.AddCsrfProtection();
+builder.Services.AddBarCompression();
 builder.Services.AddIdentityModule();
-builder.Services.AddMarketReadModule();
+builder.Services.AddMarketReadModule(roles);
 builder.Services.AddWorkspaceModule();
-builder.Services.AddPaperTradingModule();
-builder.Services.AddAlertsModule();
+builder.Services.AddPaperTradingModule(roles);
+builder.Services.AddAlertsModule(roles);
 builder.Services.AddOutboundAllowlist();
 builder.Services.AddSingleton<ClientTelemetry>();
 builder.Services.AddTerminalTelemetry(builder.Configuration, "terminal-api");
-builder.Services.AddPostgresStats(builder.Configuration);
+if (roles.HasFlag(ApiRoles.Background))
+{
+    builder.Services.AddPostgresStats(builder.Configuration);
+    builder.Services.AddRedisStats(builder.Configuration);
+}
 
 var app = builder.Build();
 
@@ -44,6 +50,7 @@ if (AdminCommands.Parse(args) is { } command)
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.UseBarCompression();
 app.UseHttpLogging();
 app.UseAuthentication();
 app.UseRateLimiter();
@@ -51,13 +58,23 @@ app.UseCsrfValidation();
 app.UseAuthorization();
 
 app.MapHealthEndpoints();
-app.MapCsrfEndpoint();
-app.MapIdentityEndpoints();
-app.MapMarketReadEndpoints();
-app.MapWorkspaceEndpoints();
-app.MapPaperTradingEndpoints();
-app.MapAlertsEndpoints();
-ClientTelemetry.MapClientTelemetry(app);
+if (roles.HasFlag(ApiRoles.Http))
+{
+    app.MapCsrfEndpoint();
+    app.MapIdentityEndpoints();
+    app.MapMarketReadEndpoints();
+    app.MapWorkspaceEndpoints();
+    app.MapPaperTradingEndpoints();
+    app.MapAlertsEndpoints();
+    ClientTelemetry.MapClientTelemetry(app);
+}
+
+if (roles.HasFlag(ApiRoles.Live))
+{
+    app.MapMarketReadHubs();
+    app.MapPaperTradingHubs();
+    app.MapAlertsHubs();
+}
 
 await app.RunAsync();
 return 0;

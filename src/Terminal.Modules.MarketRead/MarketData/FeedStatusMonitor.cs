@@ -26,7 +26,7 @@ internal sealed record FeedState(
         new(Feed, Status, OpenMarkets, HeartbeatAt, Markets, Reason, LastSuccessAt, LastDataAt, LiveSymbols, LiveLimit);
 }
 
-/// <summary>plan-00 §12: which feed serves each market, from the Market:* settings (no secrets).</summary>
+/// <summary>Which feed serves each market, from the Market:* settings (no secrets).</summary>
 internal sealed class MarketFeeds(IOptions<MarketModeOptions> options)
 {
     public string For(string market) => options.Value.FeedFor(market);
@@ -35,8 +35,8 @@ internal sealed class MarketFeeds(IOptions<MarketModeOptions> options)
 }
 
 /// <summary>
-/// Reads every active feed's heartbeat every two seconds and tells each connected client when one changes
-/// (plan-03 §5, plan-05 §5). For the live IEX feed it also knows which instruments the stream leader has upstream,
+/// Reads every active feed's heartbeat every two seconds and tells each connected client when one changes.
+/// For the live IEX feed it also knows which instruments the stream leader has upstream,
 /// so a 31st symbol is reported as "live limit full" instead of quietly showing nothing.
 /// </summary>
 internal sealed class FeedStatusMonitor(

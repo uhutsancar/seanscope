@@ -23,12 +23,11 @@ public sealed class ApiFixture : IAsyncLifetime
     private const string PostgresImage = "postgres:18.4-alpine";
     // The same images infra/messaging/compose.yaml runs.
     private const string KafkaImage = "apache/kafka:4.4.0";
-    private const string RedisImage = "redis:8.12.0-alpine";
     private const int TopicPartitions = 3;
 
     private readonly PostgreSqlContainer postgres = new PostgreSqlBuilder(PostgresImage).Build();
     private readonly KafkaContainer kafka = new KafkaBuilder(KafkaImage).Build();
-    private readonly RedisContainer redis = new RedisBuilder(RedisImage).Build();
+    private readonly RedisContainer redis = TestRedis.Builder().Build();
     private int nextClientIp;
 
     public TerminalApiFactory Factory { get; private set; } = null!;
@@ -92,7 +91,7 @@ public sealed class ApiFixture : IAsyncLifetime
     private static async Task CreateTopicsAsync(string bootstrapServers)
     {
         using var admin = new AdminClientBuilder(new AdminClientConfig { BootstrapServers = bootstrapServers }).Build();
-        string[] topics = [MarketTopics.Trades, MarketTopics.Quotes, MarketTopics.Bars, MarketTopics.Snapshots, MarketTopics.DeadLetter, OpsTopics.Commands, PaperTopics.Orders, AlertTopics.Triggered];
+        string[] topics = [MarketTopics.Trades, MarketTopics.Quotes, MarketTopics.QuotesLive, MarketTopics.Bars, MarketTopics.Snapshots, MarketTopics.DeadLetter, OpsTopics.Commands, PaperTopics.Orders, AlertTopics.Triggered];
         await admin.CreateTopicsAsync(topics.Select(name =>
             new TopicSpecification { Name = name, NumPartitions = TopicPartitions, ReplicationFactor = 1 }));
     }

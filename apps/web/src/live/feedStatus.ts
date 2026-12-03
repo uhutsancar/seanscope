@@ -14,7 +14,7 @@ export function useConnectionState(): ConnectionState {
 }
 
 /** Keeps the app's single market connection open while the signed-in terminal is mounted. */
-// plan-06 §4: a tab back from the background may hold a quietly stale chart even though the socket looks open.
+// A tab back from the background may hold a quietly stale chart even though the socket looks open.
 const BACKGROUND_RESYNC_MS = 30_000;
 
 export function useMarketConnection(): void {
@@ -63,7 +63,7 @@ export function useMarketFeed(market?: string): FeedStatus | null {
   return feedFor(feeds, market);
 }
 
-/** A surface's source and state in words (plan-00 §11), for one market or the first feed. */
+/** A surface's source and state in words, for one market or the first feed. */
 export function useFeedSurface(market?: string): FeedSurface {
   const connection = useConnectionState();
   const feed = useMarketFeed(market);

@@ -8,7 +8,7 @@ using Terminal.Modules.MarketRead.MarketData;
 namespace Terminal.Modules.MarketRead.Live;
 
 /// <summary>
-/// plan-05 §4: every 2 s each API instance stamps the US instruments its own clients stream into subs:us (score:
+/// Every 2 s each API instance stamps the US instruments its own clients stream into subs:us (score:
 /// the last time it had a watcher). The stream leader subscribes to recently stamped ones and drops a symbol once
 /// nobody has stamped it for 60 s, so an instance that dies simply stops stamping.
 /// </summary>

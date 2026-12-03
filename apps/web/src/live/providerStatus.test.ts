@@ -11,7 +11,7 @@ const feed = (overrides: Partial<FeedStatus>): FeedStatus => ({
   ...overrides,
 });
 
-describe('plan-05 surface labels', () => {
+describe('provider surface labels', () => {
   it('names the real feeds and the new states in words', () => {
     expect(surfaceLabel('apinoktam-snapshot', 'live')).toBe('Periyodik BIST verisi');
     expect(surfaceLabel('alpaca-iex', 'live')).toBe('Canlı IEX');

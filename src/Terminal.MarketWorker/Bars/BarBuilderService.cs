@@ -23,7 +23,7 @@ internal sealed class OpenCommitGate : IBarCommitGate
 }
 
 /// <summary>
-/// plan-03 §3 bar builder (consumer group bar-builder on market.trades.v1). Partition ownership makes it the single
+/// Bar builder (consumer group bar-builder on market.trades.v1). Partition ownership makes it the single
 /// writer of each instrument's bars. An instrument's state is loaded from Redis the first time one of its trades
 /// arrives on a newly assigned partition, and dropped when the partition is revoked.
 /// </summary>
@@ -88,7 +88,7 @@ internal sealed class BarBuilderService(
         }
 
         var now = time.GetUtcNow();
-        // plan-06: replaying a backlog (after a Redis outage or a takeover) must not close minutes on the wall clock
+        // Replaying a backlog (after a Redis outage or a takeover) must not close minutes on the wall clock
         // while their trades are still on the topic; until caught up, bars close on the trades' own time.
         var closeAt = processed == 0 || IsCaughtUp(consumer) ? now : batchEventTime;
         foreach (var bars in instruments.Values)

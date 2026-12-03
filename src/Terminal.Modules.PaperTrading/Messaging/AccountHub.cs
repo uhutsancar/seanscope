@@ -5,7 +5,7 @@ using Terminal.Modules.PaperTrading.Accounts;
 
 namespace Terminal.Modules.PaperTrading.Messaging;
 
-/// <summary>What the browser receives: a hint to refetch, never the balance or the order itself (plan-04 §8).</summary>
+/// <summary>What the browser receives: a hint to refetch, never the balance or the order itself.</summary>
 public sealed record AccountChanged(Guid OrderId, string EventType, string Status);
 
 /// <summary>

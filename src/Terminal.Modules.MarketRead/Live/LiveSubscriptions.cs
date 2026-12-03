@@ -52,7 +52,7 @@ internal sealed class LiveConnection
 }
 
 /// <summary>
-/// Who listens to what. Group keys follow plan-03 §5 (q:{feed}:{id}, b:{feed}:{id}:{interval}); sending goes through
+/// Who listens to what. Group keys are q:{feed}:{id} and b:{feed}:{id}:{interval}; sending goes through
 /// each member's own queue. A per-instrument listener count lets the fan-out skip unwatched messages unparsed.
 /// </summary>
 internal sealed class LiveSubscriptions

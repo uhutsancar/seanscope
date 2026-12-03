@@ -37,13 +37,38 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+      Api__Roles: http,background
       Database__ConnectionString: Host=market-terminal-postgres;Port=5432;Database=terminal;Username=terminal;Password=${POSTGRES_PASSWORD:?}
       Kafka__BootstrapServers: market-terminal-kafka:9092
       Redis__Configuration: market-terminal-redis:6379
     networks:
       - market-terminal-net
 
-  # The synthetic market (plan-03): needs the migrated and seeded database and the messaging project's Kafka/Redis.
+  # The same image in the live role: SignalR hubs and their Kafka fan-outs, apart from order intake. Reached only
+  # through the web container's /hubs/ proxy; no port is published.
+  api-live:
+    profiles: ["app"]
+    # Built by the api service above; never pulled.
+    image: market-terminal-api:local
+    pull_policy: never
+    container_name: market-terminal-api-live
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      api:
+        condition: service_started
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+      Api__Roles: live
+      Database__ConnectionString: Host=market-terminal-postgres;Port=5432;Database=terminal;Username=terminal;Password=${POSTGRES_PASSWORD:?}
+      Kafka__BootstrapServers: market-terminal-kafka:9092
+      Redis__Configuration: market-terminal-redis:6379
+    networks:
+      - market-terminal-net
+
+  # The synthetic market: needs the migrated and seeded database and the messaging project's Kafka/Redis.
   market-worker:
     profiles: ["app"]
     build:
@@ -73,6 +98,7 @@ services:
     restart: unless-stopped
     depends_on:
       - api
+      - api-live
     ports:
       - "127.0.0.1:${WEB_HOST_PORT:-18080}:8080"
     networks:

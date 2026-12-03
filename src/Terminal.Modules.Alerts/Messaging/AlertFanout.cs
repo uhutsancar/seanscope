@@ -25,7 +25,7 @@ internal sealed class AlertHub : Hub
     }
 }
 
-/// <summary>Each API instance reads alerts.triggered.v1 with a group of its own from the latest offset (plan-03 fan-out).</summary>
+/// <summary>Each API instance reads alerts.triggered.v1 with a group of its own from the latest offset.</summary>
 internal sealed partial class AlertFanout(
     IOptions<KafkaOptions> kafka,
     IHubContext<AlertHub> hub,

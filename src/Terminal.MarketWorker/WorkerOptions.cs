@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Terminal.Contracts.Market;
 
 namespace Terminal.MarketWorker;
 
@@ -29,9 +30,9 @@ public sealed class BarBuilderOptions
 {
     public const string Section = "BarBuilder";
 
-    /// <summary>plan-00 §7: a trade for a closed bar is accepted for this long after the bucket ends.</summary>
-    public TimeSpan LateWindow { get; init; } = TimeSpan.FromMinutes(2);
+    /// <summary>A trade for a closed bar is accepted for this long after the bucket ends.</summary>
+    public TimeSpan LateWindow { get; init; } = BarIntervals.DefaultLateWindow;
 
-    /// <summary>plan-03 §3: an open bar is published at most this often; closes and revisions go out at once.</summary>
+    /// <summary>An open bar is published at most this often; closes and revisions go out at once.</summary>
     public TimeSpan OpenBarPublishInterval { get; init; } = TimeSpan.FromMilliseconds(250);
 }

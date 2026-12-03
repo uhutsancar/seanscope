@@ -14,7 +14,7 @@ namespace Terminal.Modules.MarketRead.MarketData;
 internal sealed record LastClose(Guid InstrumentId, decimal Close, DateTimeOffset BucketStart, long Seq);
 
 /// <summary>
-/// GET /api/quotes?ids=… (plan-03 §4): up to 200 instruments in one Redis round trip. When Redis is down or has no
+/// GET /api/quotes?ids=…: up to 200 instruments in one Redis round trip. When Redis is down or has no
 /// quote yet, the last closed one-minute bar from PostgreSQL stands in, and the status says how old it is.
 /// </summary>
 internal static class QuoteEndpoints

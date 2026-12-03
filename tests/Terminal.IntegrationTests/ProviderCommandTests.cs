@@ -12,7 +12,7 @@ using Xunit;
 namespace Terminal.IntegrationTests;
 
 /// <summary>
-/// plan-05 acceptance 3 across processes (two API and two worker instances), 4 as the user sees it, and 9: in live
+/// Provider commands across processes (two API and two worker instances) and as the user sees them: in live
 /// mode with fake keys, starting, health checks, opening charts and reconnecting send no provider request at all.
 /// </summary>
 [Collection(LiveProviders.Name)]

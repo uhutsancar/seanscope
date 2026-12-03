@@ -12,7 +12,7 @@ using Terminal.Modules.PaperTrading.Data;
 namespace Terminal.Modules.PaperTrading.Messaging;
 
 /// <summary>
-/// plan-04 §4: unpublished outbox rows, 100 at a time under FOR UPDATE SKIP LOCKED (so several API instances share
+/// Unpublished outbox rows, 100 at a time under FOR UPDATE SKIP LOCKED (so several API instances share
 /// the work), go to paper.orders.v1 keyed by account (acks=all, idempotent producer), then are marked published.
 /// A crash between the two republishes the batch; consumers are protected by their inbox.
 /// </summary>

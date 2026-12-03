@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using Npgsql;
 using Shouldly;
 using Terminal.IntegrationTests.Infrastructure;
 using Xunit;
@@ -9,6 +10,7 @@ namespace Terminal.IntegrationTests;
 public sealed class AuthSecurityTests(ApiFixture api)
 {
     private const int AuthRequestsPerMinute = 10;
+    private const int MaxFailedSignIns = 5;
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -101,6 +103,61 @@ public sealed class AuthSecurityTests(ApiFixture api)
 
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
         (await response.ReadProblemAsync(Ct)).Code().ShouldBe("not_found");
+    }
+
+    [Fact]
+    public async Task Five_wrong_passwords_lock_the_account_with_the_same_401_until_the_lock_ends()
+    {
+        var user = TestUser.CreateUnique();
+        using var session = api.CreateSession();
+        (await session.RegisterAsync(user, Ct)).Dispose();
+        (await session.LogoutAsync(Ct)).Dispose();
+        using var wrongPassword = await session.LoginAsync(user with { Password = $"Wrong-{Guid.NewGuid():N}" }, Ct);
+        var wrongPasswordProblem = WithoutTraceId(await wrongPassword.ReadProblemAsync(Ct));
+        for (var attempt = 2; attempt <= MaxFailedSignIns; attempt++)
+        {
+            (await session.LoginAsync(user with { Password = $"Wrong-{Guid.NewGuid():N}" }, Ct)).Dispose();
+        }
+
+        using var locked = await session.LoginAsync(user, Ct);
+
+        locked.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        WithoutTraceId(await locked.ReadProblemAsync(Ct)).ShouldBe(wrongPasswordProblem);
+
+        // Identity reads the system clock for the lock, so let the lock run out by moving its end into the past.
+        await EndLockAsync(user.Email);
+        using var unlocked = await session.LoginAsync(user, Ct);
+        unlocked.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task A_successful_sign_in_resets_the_failed_attempt_count()
+    {
+        var user = TestUser.CreateUnique();
+        using var session = api.CreateSession();
+        (await session.RegisterAsync(user, Ct)).Dispose();
+        (await session.LogoutAsync(Ct)).Dispose();
+        for (var attempt = 1; attempt < MaxFailedSignIns; attempt++)
+        {
+            (await session.LoginAsync(user with { Password = $"Wrong-{Guid.NewGuid():N}" }, Ct)).Dispose();
+        }
+
+        (await session.LoginAsync(user, Ct)).Dispose();
+        (await session.LogoutAsync(Ct)).Dispose();
+        (await session.LoginAsync(user with { Password = $"Wrong-{Guid.NewGuid():N}" }, Ct)).Dispose();
+        using var signedIn = await session.LoginAsync(user, Ct);
+
+        signedIn.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    private async Task EndLockAsync(string email)
+    {
+        await using var connection = new NpgsqlConnection(api.ConnectionString);
+        await connection.OpenAsync(Ct);
+        await using var command = new NpgsqlCommand(
+            "UPDATE identity.users SET lockout_end = now() - interval '1 second' WHERE normalized_email = upper($1)", connection);
+        command.Parameters.Add(new NpgsqlParameter { Value = email });
+        (await command.ExecuteNonQueryAsync(Ct)).ShouldBe(1);
     }
 
     private static string WithoutTraceId(JsonElement problem) =>

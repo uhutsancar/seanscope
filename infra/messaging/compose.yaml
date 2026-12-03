@@ -58,6 +58,7 @@ services:
         create market.snapshots.v1 6 86400000
         create market.trades.v1 12 86400000
         create market.quotes.v1 12 21600000
+        create market.quotes.live.v1 12 3600000
         create market.bars.v1 12 604800000
         create paper.orders.v1 6 604800000
         create alerts.triggered.v1 6 604800000
@@ -70,18 +71,26 @@ services:
     container_name: market-terminal-redis
     hostname: market-terminal-redis
     restart: unless-stopped
+    # Redis holds a cache (quote:*, bar:*, prevclose:*, feed-status:*, subs:us, live-subs:*) next to the bar
+    # builder's recovery state (barstate:*, seen:*), which must never be evicted or lost on a restart. noeviction
+    # refuses writes when memory is full (the bar builder then waits without committing) and the append-only file
+    # keeps the state across restarts; a hard crash can lose at most the last second.
     command:
       - redis-server
       - --save
       - ""
       - --appendonly
-      - "no"
+      - "yes"
+      - --appendfsync
+      - everysec
       - --maxmemory
       - 512mb
       - --maxmemory-policy
-      - allkeys-lru
+      - noeviction
     ports:
       - "127.0.0.1:${REDIS_HOST_PORT:-16379}:6379"
+    volumes:
+      - redis-data:/data
     networks:
       - market-terminal-net
     healthcheck:
@@ -135,3 +144,5 @@ networks:
 volumes:
   kafka-data:
     name: market-terminal-kafka-data
+  redis-data:
+    name: market-terminal-redis-data

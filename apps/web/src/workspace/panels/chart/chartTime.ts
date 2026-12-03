@@ -1,6 +1,6 @@
 import { TickMarkType, type Time, type UTCTimestamp } from 'lightweight-charts';
 
-/** The display zone; there is no per-user setting yet, so everyone reads Istanbul time (plan-03 §6). */
+/** The display zone; there is no per-user setting yet, so everyone reads Istanbul time. */
 export const DISPLAY_ZONE = 'Europe/Istanbul';
 const MARKET_ZONES: Record<string, string> = { BIST: 'Europe/Istanbul', US: 'America/New_York' };
 const SECONDS_PER_HOUR = 3_600;

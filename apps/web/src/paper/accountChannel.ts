@@ -3,7 +3,7 @@ import { useHubChannel } from '../api/hubChannel';
 import { paperKeys } from './api';
 
 /**
- * /hubs/account (plan-04 §8). A message only says "something changed"; the account queries are refetched from the
+ * /hubs/account. A message only says "something changed"; the account queries are refetched from the
  * database, never patched from the payload. After a reconnect everything is refetched.
  */
 export function useAccountChannel(): void {

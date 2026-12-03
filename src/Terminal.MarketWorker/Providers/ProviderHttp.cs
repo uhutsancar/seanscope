@@ -61,7 +61,7 @@ internal sealed class BudgetHandler(
 }
 
 /// <summary>
-/// plan-05 §2: one named client per provider. No redirects, no retries (only a timeout), a 5 MB body ceiling,
+/// One named client per provider. No redirects, no retries (only a timeout), a 5 MB body ceiling,
 /// the secret headers redacted from HttpClient logging, and the budget handler innermost.
 /// </summary>
 internal static class ProviderClients

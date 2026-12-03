@@ -8,7 +8,7 @@ interface SessionRule {
   close: number;
 }
 
-// Regular continuous sessions only (plan-00 §6); opening/closing auctions and extended hours are not simulated.
+// Regular continuous sessions only; opening/closing auctions and extended hours are not simulated.
 const SESSIONS: SessionRule[] = [
   { market: 'BIST', zone: 'Europe/Istanbul', open: 10 * 60, close: 18 * 60 },
   { market: 'ABD', zone: 'America/New_York', open: 9 * 60 + 30, close: 16 * 60 },

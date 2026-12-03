@@ -72,19 +72,38 @@ internal sealed class BarStateCache(IConnectionMultiplexer redis, IOptions<BarBu
         long lastSeq,
         IReadOnlyList<(DateTimeOffset BucketStart, string TradeId)> newlySeen)
     {
-        var database = redis.GetDatabase();
+        // One MULTI/EXEC: the seen ids and the slot state land together or not at all. A partial write (seen ids
+        // without the state that counted them) would make a replay skip trades the restored bar never contains;
+        // Redis refusing a write (OOM under noeviction) aborts the whole transaction instead.
+        var transaction = redis.GetDatabase().CreateTransaction();
         var ttl = options.Value.LateWindow + SeenMargin;
         var writes = new List<Task>();
         foreach (var group in newlySeen.GroupBy(entry => entry.BucketStart))
         {
             var key = RedisKeys.Seen(feed, instrumentId, group.Key);
-            writes.Add(database.SetAddAsync(key, [.. group.Select(entry => (RedisValue)entry.TradeId)]));
-            writes.Add(database.KeyExpireAsync(key, ttl));
+            writes.Add(transaction.SetAddAsync(key, [.. group.Select(entry => (RedisValue)entry.TradeId)]));
+            writes.Add(transaction.KeyExpireAsync(key, ttl));
         }
 
         var state = new EngineState(lastSeq, [.. slots.Select(ToState)]);
-        writes.Add(database.StringSetAsync(RedisKeys.BarBuilderState(feed, instrumentId), JsonSerializer.Serialize(state, WorkerJsonContext.Default.EngineState)));
-        await Task.WhenAll(writes);
+        writes.Add(transaction.StringSetAsync(RedisKeys.BarBuilderState(feed, instrumentId), JsonSerializer.Serialize(state, WorkerJsonContext.Default.EngineState)));
+        bool applied;
+        try
+        {
+            applied = await transaction.ExecuteAsync();
+        }
+        finally
+        {
+            // Observed either way, so an aborted transaction leaves no unobserved task exceptions behind.
+            await Task.WhenAll(writes).ContinueWith(static _ => { }, TaskScheduler.Default);
+        }
+
+        // An aborted EXEC can come back as false rather than an exception; the caller must not commit offsets then.
+        if (!applied)
+        {
+            throw writes.Select(write => write.Exception?.InnerException).FirstOrDefault(error => error is not null)
+                ?? new RedisException($"Bar state for {feed}/{instrumentId} was not written: Redis aborted the transaction.");
+        }
     }
 
     /// <summary>The live view of a bar for the API's last history page; an older sequence never replaces a newer one.</summary>

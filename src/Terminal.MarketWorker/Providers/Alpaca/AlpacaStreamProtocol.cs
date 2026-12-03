@@ -144,7 +144,7 @@ internal sealed record SubscriptionPlan(IReadOnlyList<string> Add, IReadOnlyList
 internal static class StreamSubscriptions
 {
     /// <summary>
-    /// plan-05 §4: keep what is still wanted, drop what is not (demand already includes the 60 s grace), add new
+    /// Keep what is still wanted, drop what is not (demand already includes the 60 s grace), add new
     /// symbols until the limit; whatever does not fit is reported as limited and not subscribed.
     /// </summary>
     public static SubscriptionPlan Plan(IReadOnlySet<string> current, IEnumerable<string> demanded, int limit)
@@ -161,7 +161,7 @@ internal static class ReconnectBackoff
 {
     public static readonly TimeSpan Initial = TimeSpan.FromSeconds(1);
 
-    /// <summary>plan-05 §4: after 406 (one connection already open) the first wait is 30 s.</summary>
+    /// <summary>After 406 (one connection already open) the first wait is 30 s.</summary>
     public static readonly TimeSpan AfterConnectionLimit = TimeSpan.FromSeconds(30);
 
     public static readonly TimeSpan Max = TimeSpan.FromMinutes(5);

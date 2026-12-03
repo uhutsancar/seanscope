@@ -1,6 +1,6 @@
 import styles from './Landing.module.css';
 
-// plan-00 §11: every price surface carries one of these labels, in words.
+// Every price surface carries one of these labels, in words.
 const LABELS = [
   { name: 'Canlı IEX', detail: 'ABD hisseleri, Alpaca IEX akışından anlık.' },
   {

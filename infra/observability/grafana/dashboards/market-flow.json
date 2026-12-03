@@ -338,6 +338,48 @@
           "legendFormat": "{{consumer}}"
         }
       ]
+    },
+    {
+      "id": 8,
+      "title": "Fan-out okunan mesaj/sn",
+      "type": "timeseries",
+      "description": "API kopyalarının canlı yayın için Kafka'dan okuduğu mesajlar, topic başına (izlenmeyenler dahil).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "sum by (topic) (rate(fanout_messages_consumed_total[1m]))",
+          "legendFormat": "{{topic}}"
+        }
+      ]
     }
   ]
 }

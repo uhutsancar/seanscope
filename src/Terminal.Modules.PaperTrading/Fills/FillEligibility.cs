@@ -3,7 +3,7 @@ using Terminal.Contracts.Market;
 namespace Terminal.Modules.PaperTrading.Fills;
 
 /// <summary>
-/// plan-00 §8: a quote may price a fill only when it is at most five seconds old and comes from a live feed.
+/// A quote may price a fill only when it is at most five seconds old and comes from a live feed.
 /// The apinoktam snapshot feed is sampled, not a quote stream, and never fills. The session is checked by the caller.
 /// </summary>
 internal static class FillEligibility

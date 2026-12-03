@@ -1,4 +1,4 @@
-// plan-07 §3 scenario 4: every connection drops at the same instant and reconnects at once.
+// Every connection drops at the same instant and reconnects at once.
 // Recovery for one client = from its drop until it is resubscribed and has its HTTP snapshot.
 import { check } from 'k6';
 import { Counter, Rate, Trend } from 'k6/metrics';

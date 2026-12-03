@@ -15,7 +15,7 @@ public static class TelemetrySetup
     private static readonly string[] Sources = [MessagingTrace.SourceName, "Npgsql", "Microsoft.AspNetCore.SignalR.Server"];
 
     /// <summary>
-    /// Latency buckets in seconds for the plan-07 histograms: fine enough below one second for p50/p95/p99.
+    /// Latency histogram buckets in seconds: fine enough below one second for p50/p95/p99.
     /// </summary>
     public static readonly IReadOnlyList<double> LatencyBuckets = [0.005, 0.01, 0.025, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.75, 1, 1.5, 2.5, 5, 10];
 

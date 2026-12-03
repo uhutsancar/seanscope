@@ -11,7 +11,7 @@ processors:
   batch: {}
 
 exporters:
-  # Instrument names already carry their Prometheus unit and _total suffixes (plan-07 §2 names).
+  # Instrument names already carry their Prometheus unit and _total suffixes.
   prometheus:
     endpoint: 0.0.0.0:8889
     add_metric_suffixes: false

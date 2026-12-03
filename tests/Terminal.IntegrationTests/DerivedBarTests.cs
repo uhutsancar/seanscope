@@ -13,7 +13,7 @@ using Xunit;
 namespace Terminal.IntegrationTests;
 
 /// <summary>
-/// plan-03 acceptance 2: 5m, 15m, 1h and 1d bars are aggregated from stored one-minute bars by SQL. One US session
+/// 5m, 15m, 1h and 1d bars are aggregated from stored one-minute bars by SQL. One US session
 /// hour after the March DST change: 09:30–10:29 New York is 13:30–14:29 UTC; the first hourly bar holds 09:30–10:00.
 /// </summary>
 public sealed class DerivedBarTests(ApiFixture api)

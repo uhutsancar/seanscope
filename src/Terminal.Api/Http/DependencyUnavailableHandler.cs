@@ -5,7 +5,7 @@ using Terminal.Hosting;
 namespace Terminal.Api.Http;
 
 /// <summary>
-/// plan-06 §3: when PostgreSQL (or Redis/Kafka) cannot be reached a request answers 503 with Retry-After, never a
+/// When PostgreSQL (or Redis/Kafka) cannot be reached a request answers 503 with Retry-After, never a
 /// success. An order's client then asks again with the same Idempotency-Key, which returns the order if it was
 /// committed after all.
 /// </summary>

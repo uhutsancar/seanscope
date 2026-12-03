@@ -14,7 +14,7 @@ interface DataSourcesDialogProps {
   onClose: () => void;
 }
 
-/** plan-05 §5 "Veri kaynakları": mode, remaining budget, last data, last error and live symbols per provider. */
+/** "Veri kaynakları": mode, remaining budget, last data, last error and live symbols per provider. */
 export function DataSourcesDialog({ isAdmin, onClose }: DataSourcesDialogProps) {
   const providers = useProviders();
   return (

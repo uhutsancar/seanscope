@@ -8,7 +8,7 @@ namespace Terminal.Modules.MarketRead.Providers;
 public sealed record BudgetChange(string Provider, string Scope, int OldLimit, int NewLimit, int Used);
 
 /// <summary>
-/// Operator-only changes, reachable from the admin command line and never from HTTP (plan-05 §1): raising a budget
+/// Operator-only changes, reachable from the admin command line and never from HTTP: raising a budget
 /// limit and clearing a provider state that blocks refreshes (an invalid key or an open circuit).
 /// </summary>
 internal static class ProviderAdmin

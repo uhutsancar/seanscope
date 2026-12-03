@@ -18,7 +18,7 @@ internal readonly record struct BudgetLease(BudgetOutcome Outcome, int Used, int
     public static BudgetLease Unavailable { get; } = new(BudgetOutcome.Unavailable, 0, 0);
 }
 
-/// <summary>plan-05 §1: one right to send one request, taken right before the request leaves and never given back.</summary>
+/// <summary>One right to send one request, taken right before the request leaves and never given back.</summary>
 internal interface IProviderBudget
 {
     Task<BudgetLease> TryAcquireAsync(string provider, string scope, CancellationToken cancellationToken);

@@ -11,7 +11,7 @@ using Terminal.MarketWorker.Synthetic;
 namespace Terminal.MarketWorker.Quotes;
 
 /// <summary>
-/// plan-03 §3 last-quote cache (consumer group quote-cache): the newest quote per instrument goes to
+/// Last-quote cache (consumer group quote-cache): the newest quote per instrument goes to
 /// quote:{feed}:{id} through the sequence-checked Lua write, with the day's change against the previous close.
 /// </summary>
 internal sealed class QuoteCacheService(

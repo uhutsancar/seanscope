@@ -22,7 +22,7 @@ internal sealed class HoldableCommitGate : IBarCommitGate
     public ValueTask<bool> ShouldCommitAsync(CancellationToken cancellationToken) => ValueTask.FromResult(!held);
 }
 
-/// <summary>Which hosted services a test worker runs: plan-06 splits the synthetic feed from the bar builders.</summary>
+/// <summary>Which hosted services a test worker runs: tests can split the synthetic feed from the bar builders.</summary>
 internal enum WorkerRole
 {
     All,

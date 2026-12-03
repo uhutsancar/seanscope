@@ -12,7 +12,7 @@ import type { BarGap } from '../../../live/barFeed';
 const MAX_BLANKS_PER_GAP = 240;
 
 /**
- * plan-06 §4: the chart spaces bars evenly, so a hole the backend has no bars for would vanish. Its missing
+ * The chart spaces bars evenly, so a hole the backend has no bars for would vanish. Its missing
  * buckets are drawn as empty space and the first bar after it carries a "Veri yok" marker.
  */
 export class GapMarks {

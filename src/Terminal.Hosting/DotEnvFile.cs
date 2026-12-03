@@ -8,7 +8,7 @@ public static class DotEnvFile
 {
     public const string FileName = ".env";
 
-    // Provider keys live in the shared .env but only the market worker may read them (plan-00 §12).
+    // Provider keys live in the shared .env but only the market worker may read them.
     public static readonly IReadOnlyList<string> WorkerOnlyKeyPrefixes = ["Alpaca__", "Apinoktam__"];
 
     public static IEnumerable<KeyValuePair<string, string>> Parse(IEnumerable<string> lines)

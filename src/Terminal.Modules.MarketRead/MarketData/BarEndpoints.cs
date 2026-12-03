@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using StackExchange.Redis;
 using Terminal.Contracts;
@@ -18,30 +19,73 @@ namespace Terminal.Modules.MarketRead.MarketData;
 /// <summary>{ bars, nextBefore, feed, asOfSeq }: bars oldest first; nextBefore is the cursor for the page before.</summary>
 public sealed record BarPage(IReadOnlyList<BarMessage> Bars, string? NextBefore, string Feed, long AsOfSeq);
 
+/// <summary>A bar page and whether it can never change again (so it may be cached).</summary>
+internal sealed record BarPageResult(BarPage Page, bool Settled);
+
 /// <summary>
 /// Concurrent identical page requests share one database query (single-flight), and the number of bar queries
-/// running at once is capped, so a burst of charts opening cannot swamp PostgreSQL.
+/// running at once is capped, so a burst of charts opening cannot swamp PostgreSQL. Settled history pages are also
+/// kept in a small bounded memory cache.
 /// </summary>
-internal sealed class BarPageGate(IServiceScopeFactory scopes, IConnectionMultiplexer redis, MarketReadMetrics metrics) : IDisposable
+internal sealed class BarPageGate(IServiceScopeFactory scopes, IConnectionMultiplexer redis, MarketReadMetrics metrics, TimeProvider time) : IDisposable
 {
     private const int MaxConcurrentQueries = 8;
+    private const int CachedPages = 2_000;
+    private static readonly TimeSpan CacheIdle = TimeSpan.FromMinutes(30);
+
+    // Only the bar builder writes this feed's history. Provider feeds can have old ranges backfilled or replaced by
+    // official bars later, so their pages are never treated as settled.
+    private static readonly HashSet<string> SettledHistoryFeeds = [Feeds.Synthetic];
+
     private readonly ConcurrentDictionary<string, Lazy<Task<BarPage>>> inFlight = new();
     private readonly SemaphoreSlim slots = new(MaxConcurrentQueries);
+    private readonly MemoryCache settledPages = new(new MemoryCacheOptions { SizeLimit = CachedPages });
 
-    public Task<BarPage> GetAsync(Guid instrumentId, string feed, string interval, DateTimeOffset? before, int limit)
+    public async Task<BarPageResult> GetAsync(Guid instrumentId, string feed, string interval, DateTimeOffset? before, int limit)
     {
         var key = string.Join('|', instrumentId, feed, interval, before?.ToUnixTimeSeconds(), limit);
+        var settled = IsSettled(feed, interval, before);
+        if (settled && settledPages.TryGetValue(key, out BarPage? cached) && cached is not null)
+        {
+            metrics.RecordBarPage(BarPageSource.Cached);
+            return new BarPageResult(cached, Settled: true);
+        }
+
+        var page = await LoadSharedAsync(key, instrumentId, feed, interval, before, limit);
+        if (settled)
+        {
+            settledPages.Set(key, page, new MemoryCacheEntryOptions { Size = 1, SlidingExpiration = CacheIdle });
+        }
+
+        return new BarPageResult(page, settled);
+    }
+
+    public void Dispose()
+    {
+        slots.Dispose();
+        settledPages.Dispose();
+    }
+
+    /// <summary>
+    /// A history page (before a cursor) is settled once every bucket it can hold has ended and its late window has
+    /// passed: no trade can revise those bars or add a missing one any more. The newest page holds the open bar.
+    /// </summary>
+    private bool IsSettled(string feed, string interval, DateTimeOffset? before) =>
+        before is { } cursor
+        && SettledHistoryFeeds.Contains(feed)
+        && cursor + BarIntervals.MaxSpan(interval) + BarIntervals.DefaultLateWindow <= time.GetUtcNow();
+
+    private Task<BarPage> LoadSharedAsync(string key, Guid instrumentId, string feed, string interval, DateTimeOffset? before, int limit)
+    {
         var created = false;
         var page = inFlight.GetOrAdd(key, _ =>
         {
             created = true;
             return new Lazy<Task<BarPage>>(() => LoadAsync(key, instrumentId, feed, interval, before, limit));
         });
-        metrics.RecordBarPage(shared: !created);
+        metrics.RecordBarPage(created ? BarPageSource.Loaded : BarPageSource.Shared);
         return page.Value;
     }
-
-    public void Dispose() => slots.Dispose();
 
     private async Task<BarPage> LoadAsync(string key, Guid instrumentId, string feed, string interval, DateTimeOffset? before, int limit)
     {
@@ -118,11 +162,12 @@ internal sealed class BarPageGate(IServiceScopeFactory scopes, IConnectionMultip
         bar.Seq);
 }
 
-/// <summary>GET /api/bars?instrumentId=&amp;interval=&amp;before=&amp;limit= (plan-03 §4).</summary>
+/// <summary>GET /api/bars?instrumentId=&amp;interval=&amp;before=&amp;limit=.</summary>
 internal static class BarEndpoints
 {
     private const int DefaultLimit = 500;
     private const int MaxLimit = 1000;
+    private const string SettledCacheControl = "private, max-age=86400";
 
     public static void Map(IEndpointRouteBuilder endpoints) =>
         endpoints.MapGet("/api/bars", GetAsync).RequireAuthorization();
@@ -135,6 +180,7 @@ internal static class BarEndpoints
         InstrumentDirectory directory,
         MarketFeeds feeds,
         BarPageGate gate,
+        HttpContext context,
         CancellationToken cancellationToken)
     {
         var take = limit ?? DefaultLimit;
@@ -155,7 +201,10 @@ internal static class BarEndpoints
         }
 
         var cursor = before is { } seconds ? DateTimeOffset.FromUnixTimeSeconds(seconds) : (DateTimeOffset?)null;
-        return TypedResults.Ok(await gate.GetAsync(id, feeds.For(instrument.Market), interval!, cursor, take).WaitAsync(cancellationToken));
+        var result = await gate.GetAsync(id, feeds.For(instrument.Market), interval!, cursor, take).WaitAsync(cancellationToken);
+        // A settled history page never changes, so the browser may keep it; anything that can still change is not stored.
+        context.Response.Headers.CacheControl = result.Settled ? SettledCacheControl : "no-store";
+        return TypedResults.Ok(result.Page);
     }
 
     private static ValidationProblem Invalid(string field, string message) => TypedResults.ValidationProblem(

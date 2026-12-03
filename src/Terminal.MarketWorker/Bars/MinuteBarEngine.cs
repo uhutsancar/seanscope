@@ -32,7 +32,7 @@ internal sealed record BarSlot(Bucket Bucket, BarAccumulator Values, int Revisio
 internal readonly record struct ApplyResult(IReadOnlyList<BarChange> Changes, Bucket? AcceptedInto);
 
 /// <summary>
-/// One-minute bars for one instrument on one feed (plan-00 §7). Trades land in buckets by exchange time; a trade id
+/// One-minute bars for one instrument on one feed. Trades land in buckets by exchange time; a trade id
 /// is counted once; a new bucket closes the previous bar; a trade for a closed bar within the late window revises it
 /// (revision + 1), later ones are only counted. Lateness is judged by the trade's receive time, so replaying the log
 /// after a restart reaches the same answer.

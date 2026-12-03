@@ -73,7 +73,7 @@ const MARKET_BUY_BUFFER = 1.05;
 export interface Estimate {
   amount: number;
   commission: number;
-  /** What a buy would hold back: the limit amount, or the market buffer of plan-00 §8, plus commission. */
+  /** What a buy would hold back: the limit amount, or the market-buy buffer, plus commission. */
   reserve: number;
 }
 

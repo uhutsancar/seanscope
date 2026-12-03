@@ -9,7 +9,7 @@ public sealed class MarketProviderOptions
 }
 
 /// <summary>
-/// plan-00 §12, read by the API (which feed serves a market) and the worker (which adapters run). It holds no
+/// Read by the API (which feed serves a market) and the worker (which adapters run). It holds no
 /// secrets: the provider keys are worker-only settings of their own.
 /// </summary>
 public sealed class MarketModeOptions
@@ -22,7 +22,7 @@ public sealed class MarketModeOptions
     public MarketProviderOptions Bist { get; set; } = new();
     public MarketProviderOptions Us { get; set; } = new();
 
-    /// <summary>plan-00 §9: every environment with real keys shares the "live" counters; tests use test-* scopes.</summary>
+    /// <summary>Every environment with real keys shares the "live" counters; tests use test-* scopes.</summary>
     public string BudgetScope { get; set; } = "live";
 
     public bool IsLive => Mode == LiveMode;

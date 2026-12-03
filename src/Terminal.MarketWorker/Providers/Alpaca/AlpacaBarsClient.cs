@@ -30,7 +30,7 @@ public sealed class AlpacaHttpException(HttpStatusCode status)
 }
 
 /// <summary>
-/// GET /v2/stocks/bars for several symbols at once (plan-05 §4). Every page is its own request and costs one budget
+/// GET /v2/stocks/bars for several symbols at once. Every page is its own request and costs one budget
 /// right; the parameters are fixed: feed=iex (no SIP history mixed into IEX), adjustment=raw, limit=10000.
 /// </summary>
 internal sealed class AlpacaBarsClient(IHttpClientFactory http, IOptions<AlpacaOptions> options)

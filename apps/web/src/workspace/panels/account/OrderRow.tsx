@@ -35,7 +35,7 @@ export function OrderRow({ order }: { order: Order }) {
   const market = useInstrument(order.instrumentId).data?.market;
   const feed = useFeedSurface(market);
   const reason = order.rejectCode ? ` (${REJECT_LABELS[order.rejectCode] ?? order.rejectCode})` : '';
-  // plan-00 §8: an open order with no usable price simply waits; the row says why nothing happens.
+  // An open order with no usable price simply waits; the row says why nothing happens.
   const waiting =
     isOpen(order) && market !== undefined && feed.status !== 'live' ? ', fiyat verisi yetersiz' : '';
   return (

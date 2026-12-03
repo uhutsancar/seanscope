@@ -4,9 +4,10 @@ import {
   HubConnectionState,
   LogLevel,
   type HubConnection,
-  type RetryContext,
 } from '@microsoft/signalr';
 import { MessagePackHubProtocol } from '@microsoft/signalr-protocol-msgpack';
+import { notify } from '../notices/noticeStore';
+import { reconnectPolicy, restartDelay } from './backoff';
 import { ListenerRegistry } from './listeners';
 import {
   barSchema,
@@ -18,11 +19,15 @@ import {
 } from './messages';
 
 const HUB_URL = '/hubs/market';
-const RECONNECT_DELAYS_MS = [0, 1_000, 2_000, 4_000, 8_000];
-const RECONNECT_CAP_MS = 10_000;
-/** After this long the automatic reconnect gives up and the bar says "Bağlantı koptu"; slow restarts continue. */
-const RECONNECT_GIVE_UP_MS = 60_000;
-const RESTART_INTERVAL_MS = 15_000;
+
+/** The server's code when this account already holds its limit of live connections (one per tab). */
+const CONNECTION_LIMIT_CODE = 'connection_limit_reached';
+
+export const CONNECTION_LIMIT_MESSAGE =
+  'Bu hesapla açık canlı bağlantı sınırına ulaşıldı; bu sekmede fiyatlar güncellenmiyor. Başka bir sekmeyi kapatıp sayfayı yenile.';
+
+const isConnectionLimit = (error: Error | undefined) =>
+  error?.message.includes(CONNECTION_LIMIT_CODE) ?? false;
 
 export type ConnectionState = 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
 
@@ -53,12 +58,8 @@ export const barKey = (instrumentId: string, interval: string) => `${instrumentI
 const entryKey = (sub: Subscription) =>
   sub.channel === 'quote' ? `q:${sub.instrumentId}` : `b:${barKey(sub.instrumentId, sub.interval)}`;
 
-const retryDelay = ({ previousRetryCount, elapsedMilliseconds }: RetryContext): number | null =>
-  RECONNECT_DELAYS_MS[previousRetryCount] ??
-  (elapsedMilliseconds < RECONNECT_GIVE_UP_MS ? RECONNECT_CAP_MS : null);
-
 /**
- * The app's one SignalR connection (plan-03 §6). Subscriptions are reference-counted: two panels on the same symbol
+ * The app's one SignalR connection. Subscriptions are reference-counted: two panels on the same symbol
  * send one Subscribe, the last one to leave sends Unsubscribe. After a reconnect every subscription is sent again
  * and resync listeners fetch fresh HTTP snapshots.
  */
@@ -82,6 +83,8 @@ export class MarketConnection {
   private attempted = false;
   /** A subscriber was served while offline (snapshot without pushes), so the next connect must resync. */
   private servedOffline = false;
+  /** The server refused this tab for the per-user connection limit: retrying would only be refused again. */
+  private limited = false;
 
   constructor(private readonly createHub: () => HubConnection = buildHub) {
     this.firstAttempt = new Promise((resolve) => (this.settleFirstAttempt = resolve));
@@ -185,6 +188,7 @@ export class MarketConnection {
 
   private async connect(): Promise<void> {
     this.clearRestart();
+    if (this.limited) return;
     this.hub ??= this.attach(this.createHub());
     if (this.hub.state !== HubConnectionState.Disconnected) return;
     const hadConnected = this.epoch > 0;
@@ -212,6 +216,7 @@ export class MarketConnection {
 
   private async disconnect(): Promise<void> {
     this.clearRestart();
+    this.limited = false;
     await this.hub?.stop();
   }
 
@@ -236,7 +241,11 @@ export class MarketConnection {
     hub.on('resync', () => {
       this.emitResync();
     });
-    hub.onreconnecting(() => {
+    hub.onreconnecting((error) => {
+      if (isConnectionLimit(error)) {
+        this.limited = true;
+        void hub.stop();
+      }
       let settle: (online: boolean) => void = () => undefined;
       this.settling = new Promise((resolve) => (settle = resolve));
       this.settleReconnect = settle;
@@ -246,10 +255,15 @@ export class MarketConnection {
       this.finishReconnect(true);
       void this.onConnected(true);
     });
-    hub.onclose(() => {
+    hub.onclose((error) => {
       this.finishReconnect(false);
       if (this.holders === 0) return;
       this.setState('disconnected');
+      if (this.limited || isConnectionLimit(error)) {
+        this.limited = true;
+        notify('warning', CONNECTION_LIMIT_MESSAGE);
+        return;
+      }
       this.scheduleRestart();
     });
     return hub;
@@ -275,7 +289,7 @@ export class MarketConnection {
 
   private scheduleRestart(): void {
     this.clearRestart();
-    this.restartTimer = setTimeout(() => void this.connect(), RESTART_INTERVAL_MS);
+    this.restartTimer = setTimeout(() => void this.connect(), restartDelay());
   }
 
   private clearRestart(): void {
@@ -298,7 +312,7 @@ function buildHub(): HubConnection {
   return new HubConnectionBuilder()
     .withUrl(HUB_URL, { transport: HttpTransportType.WebSockets, skipNegotiation: true })
     .withHubProtocol(new MessagePackHubProtocol())
-    .withAutomaticReconnect({ nextRetryDelayInMilliseconds: retryDelay })
+    .withAutomaticReconnect(reconnectPolicy())
     .configureLogging(LogLevel.Warning)
     .build();
 }

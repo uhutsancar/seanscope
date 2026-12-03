@@ -2,7 +2,7 @@ using StackExchange.Redis;
 
 namespace Terminal.Hosting;
 
-/// <summary>plan-03 §3 key layout, shared by the worker (writer) and the API (reader).</summary>
+/// <summary>Key layout, shared by the worker (writer) and the API (reader).</summary>
 public static class RedisKeys
 {
     public static RedisKey Quote(string feed, Guid instrumentId) => $"quote:{feed}:{instrumentId}";
@@ -18,7 +18,7 @@ public static class RedisKeys
 
     public static RedisKey BarBuilderState(string feed, Guid instrumentId) => $"barstate:{feed}:{instrumentId}";
 
-    /// <summary>plan-05 §4: US instruments some API instance streams to a client, scored by when that was last true.</summary>
+    /// <summary>US instruments some API instance streams to a client, scored by when that was last true.</summary>
     public static readonly RedisKey UsDemand = "subs:us";
 
     /// <summary>The instruments the live stream leader is subscribed to upstream right now.</summary>

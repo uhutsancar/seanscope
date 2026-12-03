@@ -4,7 +4,7 @@ using Terminal.Contracts.Market;
 
 namespace Terminal.MarketWorker.Kafka;
 
-/// <summary>plan-03 §1 validation at the consumer edge: anything that fails here goes to dlq.v1 with the reason.</summary>
+/// <summary>Validation at the consumer edge: anything that fails here goes to dlq.v1 with the reason.</summary>
 internal static class MarketMessages
 {
     public static (MarketEvent? Event, string? Error) Read(ConsumeResult<string, byte[]> result, MarketEventType expected)

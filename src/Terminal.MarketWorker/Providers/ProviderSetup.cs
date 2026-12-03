@@ -7,7 +7,7 @@ using Terminal.MarketWorker.Providers.Apinoktam;
 namespace Terminal.MarketWorker.Providers;
 
 /// <summary>
-/// Real providers (plan-05). Everything is registered; each background service checks Market:Mode and the market's
+/// Real providers. Everything is registered; each background service checks Market:Mode and the market's
 /// provider and stays idle when its provider is not selected. Keys are validated only for a selected provider.
 /// </summary>
 public static class ProviderSetup

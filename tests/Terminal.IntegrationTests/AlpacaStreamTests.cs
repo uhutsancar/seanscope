@@ -22,7 +22,7 @@ public sealed class LiveProviders
     public const string Name = "LiveProviders";
 }
 
-/// <summary>plan-05 acceptance 12 and 13: one stream connection, leader hand-over, the 30-symbol limit, 406 backoff, provider bars.</summary>
+/// <summary>One stream connection, leader hand-over, the 30-symbol limit, 406 backoff, provider bars.</summary>
 [Collection(LiveProviders.Name)]
 public sealed class AlpacaStreamTests(ApiFixture api) : IAsyncLifetime
 {

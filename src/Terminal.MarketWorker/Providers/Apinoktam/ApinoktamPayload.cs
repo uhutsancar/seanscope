@@ -11,7 +11,7 @@ internal sealed record ApinoktamSnapshot(IReadOnlyList<ApinoktamQuote> Quotes, I
 /// <summary>
 /// GET /v1/bist body, as recorded from the live API on 2026-11-28 (tests/.../fixtures/apinoktam-bist.json):
 /// {"data":[{"sembol","fiyat","oncekiKapanis","degisimYuzde","paraBirimi"}]}. There is no bid, ask or data time, so
-/// a snapshot carries only the receive time (plan-05 §3: exchangeTime stays null).
+/// a snapshot carries only the receive time (exchangeTime stays null).
 /// </summary>
 internal static class ApinoktamPayload
 {

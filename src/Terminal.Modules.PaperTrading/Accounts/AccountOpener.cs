@@ -5,12 +5,12 @@ using Terminal.Modules.PaperTrading.Data;
 namespace Terminal.Modules.PaperTrading.Accounts;
 
 /// <summary>
-/// plan-04 §2: one paper account per user, opened on registration and, as a fallback, on the first /api/paper call.
+/// One paper account per user, opened on registration and, as a fallback, on the first /api/paper call.
 /// Opening is idempotent: concurrent first calls create one account and one set of initial deposits.
 /// </summary>
 internal sealed class AccountOpener(PaperDb db, TimeProvider time) : IUserRegisteredHandler
 {
-    /// <summary>plan-00 §8 starting balances; no currency conversion in v1.</summary>
+    /// <summary>Starting balances; no currency conversion in v1.</summary>
     public static readonly IReadOnlyDictionary<string, decimal> InitialBalances = new Dictionary<string, decimal>(StringComparer.Ordinal)
     {
         ["TRY"] = 1_000_000m,

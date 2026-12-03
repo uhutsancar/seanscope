@@ -15,7 +15,7 @@ using Xunit;
 
 namespace Terminal.IntegrationTests;
 
-/// <summary>plan-07 §1–2: one trace from the order request to the account fan-out, the order metric, client telemetry.</summary>
+/// <summary>One trace from the order request to the account fan-out, the order metric, client telemetry.</summary>
 public sealed class TelemetryTests(ApiFixture api)
 {
     private static readonly TimeSpan DeliveryTimeout = TimeSpan.FromSeconds(30);

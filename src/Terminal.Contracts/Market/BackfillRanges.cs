@@ -1,6 +1,6 @@
 namespace Terminal.Contracts.Market;
 
-/// <summary>plan-05 §4 history strategy, shared by the API (estimates, the user's button) and the worker (coverage).</summary>
+/// <summary>History strategy, shared by the API (estimates, the user's button) and the worker (coverage).</summary>
 public static class BackfillRanges
 {
     public const int MinuteTradingDays = 5;

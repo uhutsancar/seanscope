@@ -19,7 +19,7 @@ export function PositionRow({ position }: { position: Position }) {
   );
 }
 
-/** Display only: the live price comes from the quote store, the position itself from the server (plan-04 §9). */
+/** Display only: the live price comes from the quote store, the position itself from the server. */
 function LiveValuation({ position, market }: { position: Position; market: string }) {
   const { quote } = useLiveQuote(position.instrumentId, market);
   const last = quote?.last ?? null;

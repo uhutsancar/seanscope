@@ -3,7 +3,7 @@ using Terminal.Contracts.Market;
 
 namespace Terminal.Modules.MarketRead;
 
-// Starting catalogue (plan-00 §4). Re-running keeps every existing id and only refreshes descriptive columns.
+// Starting catalogue. Re-running keeps every existing id and only refreshes descriptive columns.
 internal static class CatalogSeed
 {
     private const string Lira = "TRY";
@@ -91,7 +91,7 @@ internal static class CatalogSeed
         return changed;
     }
 
-    // plan-00 §5. The BIST table still needs operator confirmation against the Borsa İstanbul procedure.
+    // Tick size bands. The BIST table still needs operator confirmation against the Borsa İstanbul procedure.
     private static readonly (string Market, decimal From, decimal? To, decimal Tick)[] TickRules =
     [
         (Markets.Bist, 0.01m, 19.99m, 0.01m),

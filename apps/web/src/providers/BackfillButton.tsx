@@ -11,7 +11,7 @@ interface BackfillButtonProps {
 }
 
 /**
- * plan-05 §4: the only way a chart asks for provider history. Opening a chart, refreshing or reconnecting never
+ * The only way a chart asks for provider history. Opening a chart, refreshing or reconnecting never
  * does; the user presses this, sees the remaining budget and the estimated requests, and confirms.
  */
 export function BackfillButton({ instrumentId, interval }: BackfillButtonProps) {

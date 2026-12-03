@@ -49,7 +49,7 @@ public static partial class KafkaSetup
         return services;
     }
 
-    /// <summary>plan-03 §3: acks=all, idempotent, linger 5 ms, lz4, 64 KB message ceiling.</summary>
+    /// <summary>Producer settings: acks=all, idempotent, linger 5 ms, lz4, 64 KB message ceiling.</summary>
     public static ProducerConfig ProducerConfig(KafkaOptions options) => new()
     {
         BootstrapServers = options.BootstrapServers,

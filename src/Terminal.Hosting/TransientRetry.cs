@@ -17,10 +17,12 @@ public static partial class TransientRetry
 
     public static bool IsTransient(Exception exception) => exception switch
     {
+        // RedisServerException is a RedisException: an "OOM command not allowed" refusal (maxmemory with noeviction)
+        // counts as transient, so a consumer waits for memory without moving its offsets.
         RedisException or RedisTimeoutException or KafkaException or NpgsqlException or SocketException or TimeoutException => true,
 
         // EF Core's execution strategy reports a database timeout as InvalidOperationException ("likely due to a
-        // transient failure") around the NpgsqlException; unrecognised, it stopped the whole API under load (plan-07).
+        // transient failure") around the NpgsqlException; unrecognised, it stopped the whole API under load.
         InvalidOperationException { InnerException: { } inner } => IsTransient(inner),
         _ => false,
     };

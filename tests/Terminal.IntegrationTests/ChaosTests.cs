@@ -14,7 +14,7 @@ using Xunit;
 
 namespace Terminal.IntegrationTests;
 
-/// <summary>plan-06 §5 tests 2–4: each pauses a container of its own stack and checks the defined behaviour and recovery.</summary>
+/// <summary>Outage tests: each pauses a container of its own stack and checks the defined behaviour and recovery.</summary>
 [CollectionDefinition(nameof(ChaosTests), DisableParallelization = true)]
 public sealed class OutageTestsRunAlone;
 

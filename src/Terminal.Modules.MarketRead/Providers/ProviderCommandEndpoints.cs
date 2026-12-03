@@ -32,7 +32,7 @@ public sealed record BackfillEstimate(
     DateTimeOffset? LastRunAt);
 
 /// <summary>
-/// plan-05 §3, §4 triggers. Admins refresh BIST or backfill any symbols; a signed-in user may only ask for the
+/// Provider refresh and backfill triggers. Admins refresh BIST or backfill any symbols; a signed-in user may only ask for the
 /// missing history of one US instrument and one interval (the chart's button), rate limited. Every trigger is a
 /// command to the worker; nothing here reaches a provider, and none of it can change a budget limit.
 /// </summary>

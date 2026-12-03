@@ -63,7 +63,7 @@ internal static partial class AdminCommands
         return 0;
     }
 
-    /// <summary>plan-05 §1: the only way to raise a provider limit. Who, when, old and new value go to the log.</summary>
+    /// <summary>The only way to raise a provider limit. Who, when, old and new value go to the log.</summary>
     private static async Task<int> SetBudgetAsync(IReadOnlyDictionary<string, string> flags, IServiceProvider services, ILogger logger, CancellationToken cancellationToken)
     {
         if (!flags.TryGetValue("provider", out var provider)

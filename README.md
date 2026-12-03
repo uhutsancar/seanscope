@@ -46,7 +46,7 @@ flowchart LR
     end
 
     subgraph api["Terminal.Api (modular monolith)"]
-        market["MarketRead<br/>fan-out"]
+        market["MarketRead<br/>fan-out (live role)"]
         paper["PaperTrading<br/>fill engine, outbox"]
         alerts["Alerts<br/>alert engine"]
     end
@@ -56,14 +56,14 @@ flowchart LR
     pg[("PostgreSQL")]
     web["React SPA"]
 
-    feed -- "market.trades.v1<br/>market.quotes.v1" --> kafka
+    feed -- "market.trades.v1<br/>market.quotes.v1<br/>market.quotes.live.v1 (conflated)" --> kafka
     kafka --> bars
     kafka --> quotes
     bars -- "market.bars.v1" --> kafka
     bars --> pg
     bars --> redis
     quotes --> redis
-    kafka --> market
+    kafka -- "market.quotes.live.v1<br/>market.bars.v1" --> market
     kafka --> paper
     kafka --> alerts
     paper -- "paper.orders.v1" --> kafka
@@ -75,8 +75,10 @@ flowchart LR
     alerts -- "SignalR /hubs/alerts" --> web
 ```
 
-- **Terminal.MarketWorker** generates the price feed or pulls it from a provider and writes it to Kafka. `bar-builder` builds one-minute candles from trades; it writes closed candles to PostgreSQL and the open candle to Redis, and publishes to `market.bars.v1`. Higher intervals (5m, 15m, 1h, 1d) are derived in PostgreSQL. `quote-cache` keeps the latest prices in Redis.
+- **Terminal.MarketWorker** generates the price feed or pulls it from a provider and writes it to Kafka. `bar-builder` builds one-minute candles from trades; it writes closed candles to PostgreSQL and the open candle to Redis, and publishes to `market.bars.v1`. Higher intervals (5m, 15m, 1h, 1d) are derived in PostgreSQL. `quote-cache` keeps the latest prices in Redis. The worker also conflates quotes: every 250 ms it publishes only the newest quote of each instrument that changed to `market.quotes.live.v1`, which is the only quote topic the API's live fan-out reads.
 - **Terminal.Api** is a modular monolith: Identity, MarketRead, Workspace, PaperTrading, Alerts. Each module has its own `DbContext` and its own PostgreSQL schema (`identity`, `market`, `workspace`, `paper`, `alerts`). Modules never touch each other's tables; they talk through `Terminal.Contracts`.
+- **API roles:** one binary, three roles set with `Api:Roles` (comma-separated, default `http,live,background`). `http` serves REST, CSRF and client telemetry; `live` serves the `/hubs/*` SignalR hubs and the Kafka fan-outs that feed them; `background` runs the fill and alert engines, outbox relays and periodic jobs. An unknown role name stops the API at start.
+- **Redis** holds recovery state as well as cache (the open candle, provider cursors), so it runs with `maxmemory 512mb`, `maxmemory-policy noeviction` and AOF (`appendfsync everysec`) on the `market-terminal-redis-data` volume. When it is full it refuses writes instead of silently evicting keys: the bar builder treats that as a transient error and holds its Kafka commit back until memory frees. Grafana's infrastructure dashboard shows Redis memory use against the limit.
 - **Delivery guarantees:** order and alert events are published through an outbox, and consumers drop duplicates with an inbox. Messages that cannot be processed go to `dlq.v1`. If Redis, Kafka or PostgreSQL is unreachable, the API returns `503` with `Retry-After`.
 - **The browser** fetches server data with TanStack Query and listens to live prices over SignalR (MessagePack). Price updates are not written to React state; they go straight to the chart series and row subscriptions, and screen updates are batched with `requestAnimationFrame`.
 
@@ -175,7 +177,7 @@ pnpm --dir apps/web install
 pnpm --dir apps/web dev                                     # http://localhost:5173
 ```
 
-Open **http://localhost:5173** in the browser and create an account. Vite forwards `/api` and `/hubs` requests to the API, so the browser sees a single origin.
+Open **http://localhost:5173** in the browser and create an account. Vite forwards `/api` and `/hubs` requests to the API, so the browser sees a single origin. To try the roles split locally, run a second API with `Api__Roles=live` on another port and start Vite with `VITE_HUBS_TARGET` set to its address; `/hubs` then goes there.
 
 > Don't start the API and the worker with `dotnet run` (with a build) at the same time: both try to build the shared projects at once and you get a file lock error. Run `dotnet build` once first, then use `--no-build`.
 
@@ -187,12 +189,14 @@ docker compose --env-file .env -f infra/compose.yaml --profile app run --rm api 
 docker compose --env-file .env -f infra/compose.yaml --profile app run --rm api seed
 ```
 
-The app opens at **http://localhost:18080**. The app in Docker uses its own PostgreSQL, so accounts you created locally don't exist there. Sessions are lost when the container is recreated.
+The app opens at **http://localhost:18080**. The app in Docker uses its own PostgreSQL, so accounts you created locally don't exist there.
+
+The API runs as two containers from one image: `api` (`Api__Roles: http,background`) and `api-live` (`Api__Roles: live`). nginx in the `web` container sends `/api/` to `api` and `/hubs/` to `api-live`, so live price traffic and order intake don't share a process. Data Protection keys live in PostgreSQL (`identity.data_protection_keys`), so a session cookie or CSRF token issued by one container is accepted by the other and survives a restart.
 
 **Don't run the app in Docker and a local `dotnet run` at the same time.** They share the same Kafka but connect to different databases, so the two synthetic markets don't recognize each other's stocks. Before switching to local:
 
 ```powershell
-docker compose --env-file .env -f infra/compose.yaml --profile app stop api market-worker web
+docker compose --env-file .env -f infra/compose.yaml --profile app stop api api-live market-worker web
 ```
 
 ## Live market data
@@ -263,7 +267,19 @@ docker run --rm -e LOAD_PASSWORD -v "${PWD}/tests/load:/scripts:ro" grafana/k6:2
 docker run --rm -e LOAD_PASSWORD -v "${PWD}/tests/load:/scripts:ro" grafana/k6:2.3.0 run /scripts/reconnect-storm.js    # mass reconnect
 ```
 
-Sizes can be scaled down with the `CONNECTIONS`, `USERS`, `SYMBOLS`, `RAMP_S` and `HOLD_S` environment variables.
+Sizes can be scaled down with the `CONNECTIONS`, `USERS`, `SYMBOLS`, `RAMP_S` and `HOLD_S` environment variables. `bars-burst.js` sends `Accept-Encoding: br, gzip` like a browser, so it measures compressed bar pages.
+
+## Settings
+
+Set in `appsettings.json` or as environment variables (`Section__Key`). Invalid values stop the process at start.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `Api:Roles` | `http,live,background` | Which parts this API process runs (see Architecture). |
+| `MarketHub:MaxConnectionsPerUser` | `8` | Open `/hubs/market` connections one user may hold per API instance. A tab holds one; popouts share their tab's. The next one is closed with `connection_limit_reached`, and the web app shows a warning instead of retrying. |
+| `MarketHub:CallBurst` / `MarketHub:CallsPerSecond` | `300` / `50` | Per-connection budget for `Subscribe`/`Unsubscribe`. A call over it gets `rate_limited`; the connection and its subscriptions stay. |
+| `Bars:MinuteRetentionDays` | `90` | A daily job (background role) deletes 1m bars older than this, in small batches. 5m, 15m, 1h and 1d bars are kept. `0` keeps every 1m bar. |
+| `VITE_HUBS_TARGET` (Vite dev only) | API address | Where the dev server proxies `/hubs`. |
 
 ## Observability
 
@@ -290,7 +306,7 @@ docker compose --env-file .env -f infra/messaging/compose.yaml --profile tools u
 | Web (Vite) | http://localhost:5173 |
 | API | https://localhost:5081 |
 | Worker health | http://localhost:5190/health/ready |
-| Full app in Docker | http://localhost:18080 |
+| Full app in Docker | http://localhost:18080 (`api-live` has no host port; it is reached through `/hubs/`) |
 | Kafka / Redis / Docker PostgreSQL | 127.0.0.1:29092 / 16379 / 15432 |
 | Grafana / Prometheus / Jaeger | 13000 / 19090 / 16686 |
 | Kafka UI / RedisInsight | 18081 / 15540 |
@@ -305,6 +321,9 @@ Health endpoints: `GET /health/live` reports whether the process is up; `GET /he
 - The `Authorization`, `Cookie`, `x-api-key`, `APCA-API-KEY-ID` and `APCA-API-SECRET-KEY` headers are masked in logs, and a test covers this.
 - Outbound HTTP requests may only go to the allowlisted market data hosts: `data.alpaca.markets`, `stream.data.alpaca.markets`, `api.apinoktam.erenozdemir.com.tr`.
 - `pnpm --dir apps/web scan:bundle` scans the built browser bundle for key patterns.
+- Five wrong passwords in a row lock an account for 15 minutes, on top of the per-IP sign-in rate limit. A locked account gets the same `401` (and the same timing) as a wrong password, so the response does not reveal the lock.
+- One user can hold at most `MarketHub:MaxConnectionsPerUser` market hub connections per instance, and each connection's subscribe calls are rate limited.
+- Only `/api/bars` responses are compressed (Brotli/gzip). Their body carries no secret, so compression over HTTPS gives a BREACH-style attack nothing to recover.
 
 ## Troubleshooting
 
@@ -317,5 +336,8 @@ Health endpoints: `GET /health/live` reports whether the process is up; `GET /he
 
 ## Known limitations
 
-- The load tests could not sustain the target of 2,000 concurrent live connections; the scenarios were run with 1,000 connections. Heavy price broadcasting lengthens order accept time, and some requests are lost when many charts open at once.
+- `bars-burst` (500 users opening 4 charts each, 2,000 bar requests, local machine): before the bar page changes, p50 3.17 s, p95 8.52 s and 137 MB received; after compression and the settled-page cache, p50 108 ms, p95 278 ms and 23 MB received. Every bar request returned 200 in both runs. The two runs were back to back, so PostgreSQL's cache was warm for the second one. The settled-page cache does not help this scenario (it opens the newest page), so the gain is mostly compression.
+- The other scenarios (`fanout.js`, `reconnect-storm.js`) and a baseline before these changes were not re-run, so the earlier observations stand unmeasured against the new layout: the target of 2,000 concurrent live connections was not sustained (runs used 1,000), and heavy price broadcasting lengthened order accept time.
+- With the 1m retention job on, a 1m chart is empty before the retention window; switch to 5m or coarser for older ranges.
+- The per-user hub connection limit is counted in memory per API instance, so with several `api-live` instances a user can hold the limit on each. (Lockout is stored with the account, so it applies everywhere.)
 - Some assumptions about apinoktam responses (the status code returned when credits run out, the symbol format) have not yet been checked against a real response.

@@ -18,7 +18,7 @@ internal enum RefreshResult
 }
 
 /// <summary>
-/// plan-05 §3: a refresh is one bulk GET /v1/bist. Refreshes are merged across every worker: within 60 s of the last
+/// A refresh is one bulk GET /v1/bist. Refreshes are merged across every worker: within 60 s of the last
 /// success the stored data stands; a refresh that finds another running (advisory lock) waits for it and never calls
 /// the provider itself. 429 and exhausted credits open a 15-minute circuit; 401/403 disable refreshes until an
 /// operator resets the state. Nothing is retried automatically.

@@ -10,7 +10,7 @@ using Terminal.Modules.PaperTrading.Orders;
 
 namespace Terminal.Modules.PaperTrading.Accounts;
 
-/// <summary>plan-04 §8: every read goes to the primary PostgreSQL; nothing is served from a replica or a cache.</summary>
+/// <summary>Every read goes to the primary PostgreSQL; nothing is served from a replica or a cache.</summary>
 internal static class AccountEndpoints
 {
     private const int MaxPositions = 500;

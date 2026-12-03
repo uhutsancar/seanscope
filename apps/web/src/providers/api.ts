@@ -52,7 +52,7 @@ const PROVIDERS_KEY = ['providers'] as const;
 const PROVIDERS_REFRESH_MS = 15_000;
 const SAMPLES_REFRESH_MS = 60_000;
 
-/** plan-05 §5: read from this installation's own records only; it never reaches a provider. */
+/** Read from this installation's own records only; it never reaches a provider. */
 export function useProviders() {
   return useQuery({
     queryKey: PROVIDERS_KEY,

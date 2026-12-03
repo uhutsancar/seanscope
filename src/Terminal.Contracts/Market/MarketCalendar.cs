@@ -3,7 +3,7 @@ using NodaTime;
 namespace Terminal.Contracts.Market;
 
 /// <summary>
-/// plan-00 §6: BIST trades 10:00–18:00 Europe/Istanbul, US 09:30–16:00 America/New_York, weekdays only.
+/// BIST trades 10:00–18:00 Europe/Istanbul, US 09:30–16:00 America/New_York, weekdays only.
 /// Daylight-saving shifts come from the tz database through NodaTime, never from a hand-written offset.
 /// With AlwaysOpen every instant counts as in session (synthetic development mode).
 /// </summary>
@@ -53,7 +53,7 @@ public sealed class MarketCalendar
         return new DateOnly(date.Year, date.Month, date.Day);
     }
 
-    /// <summary>plan-00 §7: a daily bucket starts at that session's opening instant, expressed in UTC.</summary>
+    /// <summary>A daily bucket starts at that session's opening instant, expressed in UTC.</summary>
     public DateTimeOffset SessionOpen(DateOnly sessionDate) => AtLocal(sessionDate, Open);
 
     /// <summary>When the session's daily bar can no longer change: the close, or local midnight when always open.</summary>

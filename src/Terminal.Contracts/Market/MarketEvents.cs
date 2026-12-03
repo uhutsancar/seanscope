@@ -7,6 +7,12 @@ public static class MarketTopics
 {
     public const string Trades = "market.trades.v1";
     public const string Quotes = "market.quotes.v1";
+
+    /// <summary>
+    /// Every instrument's latest quote at most once per 250 ms, conflated by the worker from market.quotes.v1. The live
+    /// fan-out reads this instead of the raw stream; consumers that need every quote (fills, alerts, quote cache) do not.
+    /// </summary>
+    public const string QuotesLive = "market.quotes.live.v1";
     public const string Bars = "market.bars.v1";
     public const string Snapshots = "market.snapshots.v1";
     public const string DeadLetter = "dlq.v1";
@@ -32,7 +38,23 @@ public static class BarIntervals
 
     public static readonly IReadOnlyList<string> All = [OneMinute, FiveMinutes, FifteenMinutes, OneHour, OneDay];
 
+    /// <summary>
+    /// How long after its bucket ends a bar can still be revised by a late trade: the bar builder's default
+    /// BarBuilder:LateWindow, which the API also uses to tell a settled history page from one that may still change.
+    /// </summary>
+    public static readonly TimeSpan DefaultLateWindow = TimeSpan.FromMinutes(2);
+
     public static bool IsValid(string? interval) => interval is not null && All.Contains(interval);
+
+    /// <summary>The longest a bucket of this interval can last (a daily bucket is one session, at most a day).</summary>
+    public static TimeSpan MaxSpan(string interval) => interval switch
+    {
+        OneMinute => TimeSpan.FromMinutes(1),
+        FiveMinutes => TimeSpan.FromMinutes(5),
+        FifteenMinutes => TimeSpan.FromMinutes(15),
+        OneHour => TimeSpan.FromHours(1),
+        _ => TimeSpan.FromDays(1),
+    };
 }
 
 public enum MarketEventType

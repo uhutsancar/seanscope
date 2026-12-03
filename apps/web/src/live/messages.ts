@@ -77,7 +77,7 @@ export const feedFor = (feeds: FeedStatuses, market: string | undefined): FeedSt
   return null;
 };
 
-/** plan-05 §3, §5: a periodic feed whose last refresh failed or whose budget is gone says so over its data. */
+/** A periodic feed whose last refresh failed or whose budget is gone says so over its data. */
 export const providerStatusOf = (feed: FeedStatus | null): DataStatus | null => {
   if (feed?.feed !== 'apinoktam-snapshot' || !feed.reason) return null;
   return feed.reason === 'budget_exhausted' ? 'budget_exhausted' : 'failed';
@@ -85,7 +85,7 @@ export const providerStatusOf = (feed: FeedStatus | null): DataStatus | null => 
 
 export const subscribeResultSchema = z.object({ feed: z.string(), status: z.enum(DATA_STATUSES) });
 
-/** plan-00 §11: every price surface names its source and state in words. */
+/** Every price surface names its source and state in words. */
 const FEED_LABELS: Record<string, string> = {
   synthetic: 'Sentetik',
   'alpaca-iex': 'Canlı IEX',

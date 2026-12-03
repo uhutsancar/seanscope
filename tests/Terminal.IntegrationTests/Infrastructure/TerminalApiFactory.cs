@@ -42,6 +42,8 @@ public sealed class TerminalApiFactory(string connectionString, MessagingEndpoin
         builder.UseSetting("Redis:Configuration", messaging.RedisConfiguration);
         // Fills are driven by hand (FillProcessor) so quotes other tests put on Kafka never fill these orders.
         builder.UseSetting("Paper:FillEngine:Enabled", "false");
+        // Tests write bars in long-past ranges; the daily 1m retention job is exercised directly instead.
+        builder.UseSetting("Bars:MinuteRetentionDays", "0");
         foreach (var (key, value) in settings ?? new Dictionary<string, string?>())
         {
             builder.UseSetting(key, value);

@@ -24,7 +24,7 @@ internal sealed class ProviderSymbol
     public required string Symbol { get; init; }
 }
 
-/// <summary>plan-00 §5: price ranges and their tick; a null upper bound means "and above".</summary>
+/// <summary>Price ranges and their tick; a null upper bound means "and above".</summary>
 internal sealed class TickSizeRule
 {
     public required string Market { get; init; }

@@ -19,6 +19,7 @@ public static class ErrorCodes
     public const string ProviderBudgetExhausted = "provider_budget_exhausted";
     public const string ProviderUnavailable = "provider_unavailable";
     public const string RateLimited = "rate_limited";
+    public const string ConnectionLimitReached = "connection_limit_reached";
     public const string ServiceUnavailable = "service_unavailable";
     public const string InternalError = "internal_error";
 }

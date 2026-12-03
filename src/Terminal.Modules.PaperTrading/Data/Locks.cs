@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Terminal.Modules.PaperTrading.Data;
 
 /// <summary>
-/// plan-00 §8 lock order, the same in every flow: account row, then balance, then order, then position.
+/// Lock order, the same in every flow: account row, then balance, then order, then position.
 /// The SQL is executed as written (not composed), so FOR UPDATE applies to the row itself.
 /// </summary>
 internal static class Locks

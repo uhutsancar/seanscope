@@ -12,7 +12,7 @@ public static class ProviderNames
 
 public static class OpsTopics
 {
-    /// <summary>Commands from the API to the market worker (plan-05 §3, §4).</summary>
+    /// <summary>Commands from the API to the market worker.</summary>
     public const string Commands = "ops.commands.v1";
 }
 

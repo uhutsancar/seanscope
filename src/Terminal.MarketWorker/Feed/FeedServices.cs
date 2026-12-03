@@ -37,7 +37,7 @@ internal sealed class FeedProducerService(
 }
 
 /// <summary>
-/// plan-03 §5: every 5 s the feed's status goes to feed-status:{feed}. The API reads it to tell clients whether data
+/// Every 5 s the feed's status goes to feed-status:{feed}. The API reads it to tell clients whether data
 /// is live, stale, disconnected or the session is closed.
 /// </summary>
 internal sealed class FeedHeartbeatService(IConnectionMultiplexer redis, MarketState state, TimeProvider time, ILogger<FeedHeartbeatService> logger) : BackgroundService
