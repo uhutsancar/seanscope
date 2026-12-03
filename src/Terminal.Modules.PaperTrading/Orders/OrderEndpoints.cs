@@ -96,9 +96,14 @@ internal static class OrderEndpoints
         return order is null ? Problems.NotFound() : await termination.CancelAsync(order, key, cancellationToken);
     }
 
+    /// <summary>
+    /// Newest first. The next page is before=createdAt&amp;beforeId=id of the last row: orders sharing a timestamp are
+    /// ordered by id, so none is skipped or repeated at a page boundary. before alone still pages by time only.
+    /// </summary>
     private static async Task<IResult> ListAsync(
         string? status,
         DateTimeOffset? before,
+        Guid? beforeId,
         int? limit,
         ClaimsPrincipal user,
         AccountOpener accounts,
@@ -116,6 +121,11 @@ internal static class OrderEndpoints
             return Problems.Invalid("status", "Bilinmeyen emir durumu.");
         }
 
+        if (beforeId is not null && before is null)
+        {
+            return Problems.Invalid("beforeId", "beforeId yalnızca before ile birlikte kullanılabilir.");
+        }
+
         var accountId = await accounts.EnsureAsync(user.GetUserId(), cancellationToken);
         var query = db.Orders.AsNoTracking().Where(o => o.AccountId == accountId);
         query = status switch
@@ -127,7 +137,9 @@ internal static class OrderEndpoints
         };
         if (before is { } cursor)
         {
-            query = query.Where(o => o.CreatedAt < cursor);
+            query = beforeId is { } cursorId
+                ? query.Where(o => EF.Functions.LessThan(ValueTuple.Create(o.CreatedAt, o.Id), ValueTuple.Create(cursor, cursorId)))
+                : query.Where(o => o.CreatedAt < cursor);
         }
 
         var rows = await query.OrderByDescending(o => o.CreatedAt).ThenByDescending(o => o.Id).Take(take).ToListAsync(cancellationToken);

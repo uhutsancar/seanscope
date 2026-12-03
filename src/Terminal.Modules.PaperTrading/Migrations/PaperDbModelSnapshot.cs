@@ -194,6 +194,9 @@ namespace Terminal.Modules.PaperTrading.Migrations
                     b.HasKey("Consumer", "EventId")
                         .HasName("pk_inbox");
 
+                    b.HasIndex("ProcessedAt")
+                        .HasDatabaseName("ix_inbox_processed_at");
+
                     b.ToTable("inbox", "paper");
                 });
 
@@ -294,6 +297,10 @@ namespace Terminal.Modules.PaperTrading.Migrations
                     b.HasIndex("CreatedAt")
                         .HasDatabaseName("ix_outbox_created_at")
                         .HasFilter("published_at IS NULL");
+
+                    b.HasIndex("PublishedAt")
+                        .HasDatabaseName("ix_outbox_published_at")
+                        .HasFilter("published_at IS NOT NULL");
 
                     b.ToTable("outbox", "paper");
                 });

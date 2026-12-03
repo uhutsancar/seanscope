@@ -168,6 +168,8 @@ internal static class BarEndpoints
     private const int DefaultLimit = 500;
     private const int MaxLimit = 1000;
     private const string SettledCacheControl = "private, max-age=86400";
+    private static readonly long MinCursor = DateTimeOffset.MinValue.ToUnixTimeSeconds();
+    private static readonly long MaxCursor = DateTimeOffset.MaxValue.ToUnixTimeSeconds();
 
     public static void Map(IEndpointRouteBuilder endpoints) =>
         endpoints.MapGet("/api/bars", GetAsync).RequireAuthorization();
@@ -192,6 +194,11 @@ internal static class BarEndpoints
         if (!BarIntervals.IsValid(interval))
         {
             return Invalid("interval", "interval 1m, 5m, 15m, 1h ya da 1d olmalı.");
+        }
+
+        if (before is { } requested && (requested < MinCursor || requested > MaxCursor))
+        {
+            return Invalid("before", "before geçerli bir Unix zamanı (saniye) olmalı.");
         }
 
         var instruments = await directory.GetAsync(cancellationToken);

@@ -6,6 +6,7 @@ using Npgsql;
 using Terminal.Hosting;
 using Terminal.Modules.Alerts.Data;
 using Terminal.Modules.Alerts.Engine;
+using Terminal.Modules.Alerts.Jobs;
 using Terminal.Modules.Alerts.Messaging;
 
 namespace Terminal.Modules.Alerts;
@@ -24,6 +25,7 @@ public static class AlertsModule
         {
             services.AddHostedService<AlertEngine>();
             services.AddHostedService<AlertOutboxRelay>();
+            services.AddHostedService<AlertRetentionJob>();
         }
 
         if (roles.HasFlag(ApiRoles.Live))

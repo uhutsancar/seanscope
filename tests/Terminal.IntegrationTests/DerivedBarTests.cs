@@ -41,7 +41,7 @@ public sealed class DerivedBarTests(ApiFixture api)
         await repository.UpsertMinuteBarsAsync(instrumentId, feed, MinuteBars(), now, Ct);
 
         var bucket = BarBuckets.For(interval, SessionOpen.AddMinutes(firstMinute), Us);
-        var stored = await repository.RecomputeDerivedAsync(instrumentId, feed, interval, bucket, now, Ct);
+        var stored = await repository.RecomputeDerivedAsync(instrumentId, feed, interval, bucket, Us, now, Ct);
 
         stored.ShouldNotBeNull();
         // Intraday buckets sit on the UTC clock, so the first hourly bucket (13:00–14:00 UTC) holds only 09:30–10:00.
@@ -63,9 +63,30 @@ public sealed class DerivedBarTests(ApiFixture api)
         var repository = new BarRepository(dataSource);
         var bucket = BarBuckets.For(BarIntervals.FiveMinutes, SessionOpen.AddDays(-1), Us);
 
-        var stored = await repository.RecomputeDerivedAsync(instrumentId, $"{Feed}-empty", BarIntervals.FiveMinutes, bucket, TimeProvider.System.GetUtcNow(), Ct);
+        var stored = await repository.RecomputeDerivedAsync(instrumentId, $"{Feed}-empty", BarIntervals.FiveMinutes, bucket, Us, TimeProvider.System.GetUtcNow(), Ct);
 
         stored.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task A_daily_bar_holds_its_whole_session_date_and_nothing_else()
+    {
+        var instrumentId = await UsInstrumentAsync();
+        await using var dataSource = NpgsqlDataSource.Create(api.ConnectionString);
+        var repository = new BarRepository(dataSource);
+        var now = TimeProvider.System.GetUtcNow();
+        var feed = $"{Feed}-{Guid.NewGuid():N}"[..32];
+        // Midnight New York starts 2026-03-10, so that minute counts though it is outside the session; the one before is 03-09's.
+        var midnight = Us.DayStart(DateOnly.FromDateTime(SessionOpen.UtcDateTime));
+        await repository.UpsertMinuteBarsAsync(instrumentId, feed, [Minute(midnight, 50m, 1), Minute(midnight.AddMinutes(-1), 999m, 2), .. MinuteBars()], now, Ct);
+
+        var bucket = BarBuckets.For(BarIntervals.OneDay, SessionOpen, Us);
+        var stored = await repository.RecomputeDerivedAsync(instrumentId, feed, BarIntervals.OneDay, bucket, Us, now, Ct);
+
+        stored.ShouldNotBeNull();
+        stored.Open.ShouldBe(50m);
+        stored.High.ShouldBe(100m + Minutes + 1);
+        stored.TradeCount.ShouldBe(Minutes + 1);
     }
 
     private static DateTimeOffset Floor(DateTimeOffset time, string interval) =>
@@ -73,14 +94,14 @@ public sealed class DerivedBarTests(ApiFixture api)
 
     /// <summary>Minute i: open 100+i, high open+2, low open−1, close open+1, volume 10+i, one trade.</summary>
     private static List<(MinuteBar Bar, long Seq)> MinuteBars() =>
-        Enumerable.Range(0, Minutes).Select(i =>
-        {
-            var start = SessionOpen.AddMinutes(i);
-            var bucket = BarBuckets.For(BarIntervals.OneMinute, start, Us);
-            var open = 100m + i;
-            var values = BarAccumulator.Restore(open, open + 2, open - 1, open + 1, 10m + i, 1, bucket.Start, bucket.End);
-            return (new MinuteBar(bucket, values, 0, true), (long)i + 1);
-        }).ToList();
+        Enumerable.Range(0, Minutes).Select(i => Minute(SessionOpen.AddMinutes(i), 100m + i, i + 1)).ToList();
+
+    private static (MinuteBar Bar, long Seq) Minute(DateTimeOffset start, decimal open, int index)
+    {
+        var bucket = BarBuckets.For(BarIntervals.OneMinute, start, Us);
+        var values = BarAccumulator.Restore(open, open + 2, open - 1, open + 1, 10m + index - 1, 1, bucket.Start, bucket.End);
+        return (new MinuteBar(bucket, values, 0, true), index);
+    }
 
     private async Task<Guid> UsInstrumentAsync()
     {

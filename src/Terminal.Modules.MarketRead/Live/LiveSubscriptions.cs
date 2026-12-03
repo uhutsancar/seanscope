@@ -1,28 +1,38 @@
 using System.Collections.Concurrent;
 using System.Threading.Channels;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.Extensions.Logging;
 
 namespace Terminal.Modules.MarketRead.Live;
 
 /// <summary>
 /// One connection's bounded send queue. When a slow client lets it fill, the oldest price updates are dropped and
 /// the client is told to resync (fetch a fresh HTTP snapshot), so a slow reader can never hold back the others.
+/// A send that fails is treated the same way: that message is lost, the client resyncs, and the pump keeps going.
 /// </summary>
-internal sealed class LiveConnection
+internal sealed partial class LiveConnection
 {
     private const int OutboxCapacity = 256;
+    private const int InSync = 0;
+    private const int Overflowed = 1;
+    private const int SendFailed = 2;
     private readonly Channel<Outgoing> outbox;
     private readonly MarketReadMetrics metrics;
     private readonly TimeProvider time;
-    private int needsResync;
+    private readonly ILogger logger;
+    private readonly string connectionId;
+    private int resync;
+    private bool failing;
 
-    public LiveConnection(string connectionId, IHubContext<MarketHub> hub, MarketReadMetrics metrics, TimeProvider time)
+    public LiveConnection(string connectionId, IHubContext<MarketHub> hub, MarketReadMetrics metrics, TimeProvider time, ILogger logger)
     {
+        this.connectionId = connectionId;
         this.metrics = metrics;
         this.time = time;
+        this.logger = logger;
         outbox = Channel.CreateBounded<Outgoing>(
             new BoundedChannelOptions(OutboxCapacity) { FullMode = BoundedChannelFullMode.DropOldest, SingleReader = true },
-            _ => Interlocked.Exchange(ref needsResync, 1));
+            _ => Interlocked.Exchange(ref resync, Overflowed));
         _ = PumpAsync(hub.Clients.Client(connectionId));
     }
 
@@ -37,16 +47,38 @@ internal sealed class LiveConnection
     {
         await foreach (var item in outbox.Reader.ReadAllAsync())
         {
-            if (Interlocked.Exchange(ref needsResync, 0) == 1)
+            try
             {
-                metrics.RecordSlowClient();
-                await client.SendAsync(LiveMethods.Resync, new ResyncMessage("slow-client"));
-            }
+                var reason = Interlocked.Exchange(ref resync, InSync);
+                if (reason != InSync)
+                {
+                    if (reason == Overflowed)
+                    {
+                        metrics.RecordSlowClient();
+                    }
 
-            await client.SendAsync(item.Method, item.Payload);
-            metrics.RecordSent(time.GetUtcNow().ToUnixTimeMilliseconds(), (item.Payload as QuoteMessage)?.AsOf, item.IngestedAtMs);
+                    await client.SendAsync(LiveMethods.Resync, new ResyncMessage(reason == Overflowed ? "slow-client" : "send-failed"));
+                }
+
+                await client.SendAsync(item.Method, item.Payload);
+                metrics.RecordSent(time.GetUtcNow().ToUnixTimeMilliseconds(), (item.Payload as QuoteMessage)?.AsOf, item.IngestedAtMs);
+                failing = false;
+            }
+            catch (Exception exception)
+            {
+                // Without this the pump would end on the first failure and the connection would go quiet for good.
+                Interlocked.CompareExchange(ref resync, SendFailed, InSync);
+                if (!failing)
+                {
+                    failing = true;
+                    LogSendFailed(logger, connectionId, item.Method, exception);
+                }
+            }
         }
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Market hub send to {ConnectionId} failed ({Method}); the client will be told to resync")]
+    private static partial void LogSendFailed(ILogger logger, string connectionId, string method, Exception exception);
 
     private readonly record struct Outgoing(string Method, object Payload, long IngestedAtMs);
 }
@@ -65,19 +97,21 @@ internal sealed class LiveSubscriptions
     private readonly IHubContext<MarketHub> hub;
     private readonly MarketReadMetrics metrics;
     private readonly TimeProvider time;
+    private readonly ILogger<LiveSubscriptions> logger;
 
-    public LiveSubscriptions(IHubContext<MarketHub> hub, MarketReadMetrics metrics, TimeProvider time)
+    public LiveSubscriptions(IHubContext<MarketHub> hub, MarketReadMetrics metrics, TimeProvider time, ILogger<LiveSubscriptions> logger)
     {
         this.hub = hub;
         this.metrics = metrics;
         this.time = time;
+        this.logger = logger;
         metrics.ObserveConnections(() => connections.Count);
     }
 
     /// <summary>False when the connection would exceed its subscription limit; nothing is added then.</summary>
     public bool Add(string connectionId, Guid instrumentId, IReadOnlyCollection<string> keys)
     {
-        var connection = connections.GetOrAdd(connectionId, id => new LiveConnection(id, hub, metrics, time));
+        var connection = connections.GetOrAdd(connectionId, id => new LiveConnection(id, hub, metrics, time, logger));
         lock (connection.Keys)
         {
             var added = keys.Where(key => !connection.Keys.Contains(key)).ToList();

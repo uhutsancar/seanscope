@@ -56,6 +56,8 @@ public sealed class PaperDb(DbContextOptions<PaperDb> options) : DbContext(optio
             inbox.ToTable("inbox");
             inbox.HasKey(i => new { i.Consumer, i.EventId });
             inbox.Property(i => i.Consumer).HasMaxLength(HashLength);
+            // Retention deletes by processed_at every minute; without this every run would scan the table.
+            inbox.HasIndex(i => i.ProcessedAt);
         });
     }
 
@@ -136,6 +138,8 @@ public sealed class PaperDb(DbContextOptions<PaperDb> options) : DbContext(optio
         outbox.Property(o => o.Payload).HasColumnType("jsonb").Metadata.SetMaxLength(null);
         outbox.Property(o => o.TraceParent).HasMaxLength(TraceParentLength);
         outbox.HasIndex(o => o.CreatedAt).HasFilter("published_at IS NULL");
+        // Retention deletes published rows by published_at; the unpublished ones never match, so they stay out of it.
+        outbox.HasIndex(o => o.PublishedAt).HasFilter("published_at IS NOT NULL");
     }
 }
 

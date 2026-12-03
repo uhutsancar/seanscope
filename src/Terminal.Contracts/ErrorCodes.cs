@@ -15,6 +15,7 @@ public static class ErrorCodes
     public const string InvalidTickSize = "invalid_tick_size";
     public const string MarketClosed = "market_closed";
     public const string NoFreshQuote = "no_fresh_quote";
+    public const string PriceBeyondBuffer = "price_beyond_buffer";
     public const string OrderNotCancelable = "order_not_cancelable";
     public const string ProviderBudgetExhausted = "provider_budget_exhausted";
     public const string ProviderUnavailable = "provider_unavailable";

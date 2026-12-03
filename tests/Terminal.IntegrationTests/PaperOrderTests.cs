@@ -1,11 +1,8 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
-using StackExchange.Redis;
-using Terminal.Contracts.Market;
-using Terminal.Hosting;
 using Terminal.IntegrationTests.Infrastructure;
 using Terminal.Modules.PaperTrading;
 using Terminal.Modules.PaperTrading.Data;
@@ -133,17 +130,40 @@ public sealed class PaperOrderTests(ApiFixture api)
         var akbnk = await kit.InstrumentAsync(Akbnk, Ct);
         var market = new { instrumentId = akbnk.Id, side = "buy", type = "market", tif = "day", quantity = 10 };
 
-        await WriteQuoteAsync(akbnk.Id, asOf: TimeProvider.System.GetUtcNow().AddSeconds(-30));
+        await kit.WriteCachedQuoteAsync(akbnk.Id, asOf: TimeProvider.System.GetUtcNow().AddSeconds(-30));
         using (var stale = await PaperKit.PlaceAsync(user, Guid.NewGuid(), market, Ct))
         {
             (await stale.ReadProblemAsync(Ct)).Code().ShouldBe("no_fresh_quote");
         }
 
-        await WriteQuoteAsync(akbnk.Id, asOf: TimeProvider.System.GetUtcNow());
+        await kit.WriteCachedQuoteAsync(akbnk.Id, asOf: TimeProvider.System.GetUtcNow());
         var order = await PaperKit.PlaceAcceptedAsync(user, market, Ct);
 
         order.ReservedAmount.ShouldBe("1050.42");
         await kit.ShouldReconcileAsync(user.AccountId);
+    }
+
+    [Fact]
+    public async Task Orders_sharing_a_timestamp_are_neither_skipped_nor_repeated_across_pages()
+    {
+        using var user = await kit.CreateUserAsync(Ct);
+        var garan = await kit.InstrumentAsync(Garan, Ct);
+        for (var i = 0; i < 3; i++)
+        {
+            await PaperKit.PlaceAcceptedAsync(user, PaperKit.Limit(garan, "buy", 1, 100m), Ct);
+        }
+
+        var shared = new DateTimeOffset(2026, 3, 10, 12, 0, 0, TimeSpan.Zero);
+        await kit.ReadAsync(db => db.Orders.Where(o => o.AccountId == user.AccountId).ExecuteUpdateAsync(o => o.SetProperty(x => x.CreatedAt, shared), Ct));
+
+        var first = await user.Session.GetJsonAsync<List<OrderResponse>>($"{PaperKit.OrdersPath}?limit=2", Ct);
+        var last = first[^1];
+        var cursor = Uri.EscapeDataString(last.CreatedAt.ToString("O", CultureInfo.InvariantCulture));
+        var second = await user.Session.GetJsonAsync<List<OrderResponse>>($"{PaperKit.OrdersPath}?limit=2&before={cursor}&beforeId={last.Id}", Ct);
+
+        first.Count.ShouldBe(2);
+        second.ShouldHaveSingleItem();
+        first.Concat(second).Select(o => o.Id).Distinct().Count().ShouldBe(3);
     }
 
     [Fact]
@@ -173,18 +193,5 @@ public sealed class PaperOrderTests(ApiFixture api)
         cancel.StatusCode.ShouldBe(HttpStatusCode.NotFound);
         (await kit.OrderAsync(order.Id)).Status.ShouldBe(OrderStatuses.Open);
         (await other.Session.GetJsonAsync<List<OrderResponse>>(PaperKit.OrdersPath, Ct)).ShouldBeEmpty();
-    }
-
-    // The worker's quote cache layout; a sequence above anything it wrote lets the test's quote win.
-    private async Task WriteQuoteAsync(Guid instrumentId, DateTimeOffset asOf)
-    {
-        var redis = kit.Services.GetRequiredService<IConnectionMultiplexer>().GetDatabase();
-        await SequencedHash.SetIfNewerAsync(
-            redis,
-            RedisKeys.Quote(Feeds.Synthetic, instrumentId),
-            DateTimeOffset.UtcNow.Ticks,
-            new HashEntry("bid", "99.9"),
-            new HashEntry("ask", "100"),
-            new HashEntry("asOf", asOf.ToUnixTimeMilliseconds()));
     }
 }

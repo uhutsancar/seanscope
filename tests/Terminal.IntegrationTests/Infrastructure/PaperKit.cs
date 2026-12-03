@@ -1,9 +1,12 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
+using StackExchange.Redis;
 using Terminal.Contracts.Market;
+using Terminal.Hosting;
 using Terminal.Modules.MarketRead;
 using Terminal.Modules.PaperTrading;
 using Terminal.Modules.PaperTrading.Data;
@@ -90,6 +93,19 @@ internal sealed class PaperKit(ApiFixture api)
 
     public Task<int> FillAsync(MarketEvent quote, CancellationToken cancellationToken) =>
         Services.GetRequiredService<FillProcessor>().ProcessAsync(quote, cancellationToken);
+
+    /// <summary>The worker's quote cache layout, which market orders are priced from; a sequence above anything it wrote lets this quote win.</summary>
+    public async Task WriteCachedQuoteAsync(Guid instrumentId, DateTimeOffset asOf, decimal bid = 99.9m, decimal ask = 100m)
+    {
+        var redis = Services.GetRequiredService<IConnectionMultiplexer>().GetDatabase();
+        await SequencedHash.SetIfNewerAsync(
+            redis,
+            RedisKeys.Quote(Feeds.Synthetic, instrumentId),
+            DateTimeOffset.UtcNow.Ticks,
+            new HashEntry("bid", bid.ToString(CultureInfo.InvariantCulture)),
+            new HashEntry("ask", ask.ToString(CultureInfo.InvariantCulture)),
+            new HashEntry("asOf", asOf.ToUnixTimeMilliseconds()));
+    }
 
     public async Task<T> ReadAsync<T>(Func<PaperDb, Task<T>> query)
     {

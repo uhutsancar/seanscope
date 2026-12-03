@@ -88,7 +88,7 @@ internal sealed partial class ProviderBarApplier(
             foreach (var interval in BarBuckets.DerivedFor(raw.Feed))
             {
                 var bucket = BarBuckets.For(interval, raw.BucketStart, Us);
-                if (await repository.RecomputeDerivedAsync(raw.InstrumentId, raw.Feed, interval, bucket, now, cancellationToken) is { } derived)
+                if (await repository.RecomputeDerivedAsync(raw.InstrumentId, raw.Feed, interval, bucket, Us, now, cancellationToken) is { } derived)
                 {
                     events.Add(Event(raw, interval, derived with { Seq = NextSeq(now) }, BarSources.Derived, now));
                 }

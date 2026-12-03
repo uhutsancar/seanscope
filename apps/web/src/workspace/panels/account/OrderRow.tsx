@@ -27,6 +27,7 @@ const REJECT_LABELS: Record<string, string> = {
   invalid_tick_size: 'fiyat adımı geçersiz',
   market_closed: 'piyasa kapalı',
   no_fresh_quote: 'güncel fiyat yok',
+  price_beyond_buffer: 'fiyat %5 payı aştı',
 };
 
 const isOpen = (order: Order) => order.status === 'open' || order.status === 'partially_filled';

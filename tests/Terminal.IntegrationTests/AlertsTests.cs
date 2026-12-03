@@ -14,6 +14,7 @@ using Terminal.IntegrationTests.Infrastructure;
 using Terminal.Modules.Alerts;
 using Terminal.Modules.Alerts.Data;
 using Terminal.Modules.Alerts.Engine;
+using Terminal.Modules.Alerts.Jobs;
 using Terminal.Modules.Alerts.Messaging;
 using Xunit;
 
@@ -155,6 +156,38 @@ public sealed class AlertsTests(ApiFixture api)
         Header(dead, "x-consumer").ShouldBe(AlertTrigger.Consumer);
         Header(dead, "x-source-topic").ShouldBe(MarketTopics.Quotes);
         dead.Message.Value.ShouldBe(broken);
+    }
+
+    [Fact]
+    public async Task Retention_deletes_published_outbox_inbox_and_trigger_rows_older_than_seven_days_only()
+    {
+        var alertId = await InsertAlertAsync(RearmModes.Once, cooldown: 0, lastSide: null);
+        // Long past, so the purge (everything before its cutoff) can only reach the rows this test writes.
+        var now = new DateTimeOffset(2001, 1, 10, 0, 0, 0, TimeSpan.Zero);
+        var cutoff = now - AlertRetention.Period;
+        var (old, recent) = (Guid.NewGuid(), Guid.NewGuid());
+        await ReadAsync(db =>
+        {
+            foreach (var (id, at) in new[] { (old, cutoff.AddMinutes(-1)), (recent, cutoff.AddMinutes(1)) })
+            {
+                db.Events.Add(new AlertEvent { Id = id, AlertId = alertId, TriggerEventId = id, Price = 1m, TriggeredAt = at });
+                db.Outbox.Add(new AlertOutboxMessage { Id = id, AggregateId = alertId, EventType = "RetentionTest", Payload = "{}", CreatedAt = at, PublishedAt = at });
+                db.Inbox.Add(new AlertInboxEntry { Consumer = "retention-test", EventId = id, ProcessedAt = at });
+            }
+
+            return db.SaveChangesAsync(Ct);
+        });
+
+        await ReadAsync(async db =>
+        {
+            await AlertRetention.PurgeAsync(db, now, Ct);
+            return 0;
+        });
+
+        Guid[] written = [old, recent];
+        (await ReadAsync(db => db.Events.Where(e => written.Contains(e.Id)).Select(e => e.Id).ToListAsync(Ct))).ShouldBe([recent]);
+        (await ReadAsync(db => db.Outbox.Where(o => written.Contains(o.Id)).Select(o => o.Id).ToListAsync(Ct))).ShouldBe([recent]);
+        (await ReadAsync(db => db.Inbox.Where(i => written.Contains(i.EventId)).Select(i => i.EventId).ToListAsync(Ct))).ShouldBe([recent]);
     }
 
     private async Task<AlertState?> PriceAsync(Guid alertId, decimal price, DateTimeOffset at) =>

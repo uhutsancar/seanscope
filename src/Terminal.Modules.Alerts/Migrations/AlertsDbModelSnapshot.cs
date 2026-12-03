@@ -49,6 +49,9 @@ namespace Terminal.Modules.Alerts.Migrations
                     b.HasKey("Id")
                         .HasName("pk_alert_events");
 
+                    b.HasIndex("TriggeredAt")
+                        .HasDatabaseName("ix_alert_events_triggered_at");
+
                     b.HasIndex("AlertId", "TriggerEventId")
                         .IsUnique()
                         .HasDatabaseName("ix_alert_events_alert_id_trigger_event_id");
@@ -73,6 +76,9 @@ namespace Terminal.Modules.Alerts.Migrations
 
                     b.HasKey("Consumer", "EventId")
                         .HasName("pk_inbox");
+
+                    b.HasIndex("ProcessedAt")
+                        .HasDatabaseName("ix_inbox_processed_at");
 
                     b.ToTable("inbox", "alerts");
                 });
@@ -112,6 +118,10 @@ namespace Terminal.Modules.Alerts.Migrations
                     b.HasIndex("CreatedAt")
                         .HasDatabaseName("ix_outbox_created_at")
                         .HasFilter("published_at IS NULL");
+
+                    b.HasIndex("PublishedAt")
+                        .HasDatabaseName("ix_outbox_published_at")
+                        .HasFilter("published_at IS NOT NULL");
 
                     b.ToTable("outbox", "alerts");
                 });

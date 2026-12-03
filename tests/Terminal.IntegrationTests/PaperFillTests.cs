@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Shouldly;
 using Terminal.Contracts.Market;
+using Terminal.Hosting;
 using Terminal.IntegrationTests.Infrastructure;
 using Terminal.Modules.PaperTrading;
 using Terminal.Modules.PaperTrading.Data;
@@ -133,6 +134,32 @@ public sealed class PaperFillTests(ApiFixture api)
 
         var open = await kit.OrderAsync(order.Id);
         (open.Status, open.FilledQuantity, open.ReservedAmount).ShouldBe((OrderStatuses.Open, 0m, 1000.40m));
+        await kit.ShouldReconcileAsync(user.AccountId);
+    }
+
+    [Fact]
+    public async Task A_market_buy_whose_price_runs_past_its_buffer_is_canceled_and_its_reserve_released()
+    {
+        using var user = await kit.CreateUserAsync(Ct);
+        var pgsus = await kit.InstrumentAsync("BIST:PGSUS", Ct);
+        await kit.WriteCachedQuoteAsync(pgsus.Id, Now, bid: 99.9m, ask: 100m);
+        var order = await PaperKit.PlaceAcceptedAsync(user, new { instrumentId = pgsus.Id, side = "buy", type = "market", tif = "day", quantity = 10 }, Ct);
+        order.ReservedAmount.ShouldBe("1050.42");
+
+        (await kit.FillAsync(PaperKit.Quote(pgsus.Id, 105.90m, 106m, null, Now), Ct)).ShouldBe(0);
+        // Once canceled it is no longer a candidate, so a later quote neither fills it nor records anything for it.
+        var later = PaperKit.Quote(pgsus.Id, 99.90m, 100m, null, Now);
+        (await kit.FillAsync(later, Ct)).ShouldBe(0);
+
+        var canceled = await kit.OrderAsync(order.Id);
+        (canceled.Status, canceled.RejectCode, canceled.FilledQuantity, canceled.ReservedAmount)
+            .ShouldBe((OrderStatuses.Canceled, "price_beyond_buffer", 0m, 0m));
+        (await kit.LedgerAsync(order.Id)).Select(l => (l.Kind, l.Amount)).ShouldBe(
+            [(LedgerKinds.Reserve, 1050.42m), (LedgerKinds.Release, 1050.42m)],
+            ignoreOrder: true);
+        (await kit.BalanceAsync(user.AccountId, "TRY")).Reserved.ShouldBe(0m);
+        var laterExecution = DeterministicId.From(order.Id, later.EventId);
+        (await kit.ReadAsync(db => db.Inbox.CountAsync(i => i.EventId == laterExecution, Ct))).ShouldBe(0);
         await kit.ShouldReconcileAsync(user.AccountId);
     }
 

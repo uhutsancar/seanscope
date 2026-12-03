@@ -47,7 +47,7 @@ internal sealed class BarFlusher(BarRepository repository, BarStateCache cache, 
             .Select(group => (group.First().Interval, group.First().Bucket, Revised: group.Any(item => item.Revised)));
         foreach (var (interval, bucket, revised) in affected)
         {
-            var stored = await repository.RecomputeDerivedAsync(bars.InstrumentId, bars.Feed, interval, bucket, now, cancellationToken);
+            var stored = await repository.RecomputeDerivedAsync(bars.InstrumentId, bars.Feed, interval, bucket, bars.Calendar, now, cancellationToken);
             if (!bars.TryGetDerived(interval, out var current, out _) || current.Start == bucket.Start)
             {
                 bars.RememberDerived(interval, bucket, stored);

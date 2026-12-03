@@ -264,14 +264,24 @@ internal sealed class BarRepository(NpgsqlDataSource dataSource)
     }
 
     /// <summary>Re-aggregates one derived bucket from its stored minutes and returns the row as it now stands.</summary>
-    public async Task<StoredBar?> RecomputeDerivedAsync(Guid instrumentId, string feed, string interval, Bucket bucket, DateTimeOffset now, CancellationToken cancellationToken)
+    public async Task<StoredBar?> RecomputeDerivedAsync(
+        Guid instrumentId,
+        string feed,
+        string interval,
+        Bucket bucket,
+        MarketCalendar calendar,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
     {
-        var daily = interval == BarIntervals.OneDay;
-        var range = daily ? "session_date = $3" : "bucket_start >= $3 AND bucket_start < $4";
+        // A daily bar holds every minute of its session date, including any outside the trading hours, so it reads the
+        // whole local calendar day. Either way the bucket_start range keeps the scan on the primary key.
+        var (from, to) = interval == BarIntervals.OneDay
+            ? (calendar.DayStart(bucket.SessionDate), calendar.DayStart(bucket.SessionDate.AddDays(1)))
+            : (bucket.Start, bucket.End);
         await using var command = dataSource.CreateCommand($"""
             WITH agg AS (
               SELECT {Aggregate} FROM market.bars
-              WHERE instrument_id = $1 AND feed = $2 AND interval = '1m' AND {range}
+              WHERE instrument_id = $1 AND feed = $2 AND interval = '1m' AND bucket_start >= $3 AND bucket_start < $4
               HAVING count(*) > 0)
             INSERT INTO market.bars AS b ({MinuteColumns})
             SELECT $1, $2, $5, $6, open, high, low, close, volume, trade_count, 0, '{BarSources.Derived}', session_date, false, seq, $7 FROM agg
@@ -285,8 +295,8 @@ internal sealed class BarRepository(NpgsqlDataSource dataSource)
             """);
         command.Parameters.Add(new() { Value = instrumentId });
         command.Parameters.Add(new() { Value = feed });
-        command.Parameters.Add(daily ? new NpgsqlParameter { Value = bucket.SessionDate } : new NpgsqlParameter { Value = bucket.Start });
-        command.Parameters.Add(new() { Value = bucket.End });
+        command.Parameters.Add(new() { Value = from });
+        command.Parameters.Add(new() { Value = to });
         command.Parameters.Add(new() { Value = interval });
         command.Parameters.Add(new() { Value = bucket.Start });
         command.Parameters.Add(new() { Value = now });

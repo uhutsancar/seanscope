@@ -47,6 +47,8 @@ public sealed class AlertsDb(DbContextOptions<AlertsDb> options) : DbContext(opt
             alertEvent.ToTable("alert_events");
             alertEvent.Property(e => e.Id).ValueGeneratedNever();
             alertEvent.HasIndex(e => new { e.AlertId, e.TriggerEventId }).IsUnique();
+            // The retention job deletes by these timestamps; without the indexes every run would scan the table.
+            alertEvent.HasIndex(e => e.TriggeredAt);
             alertEvent.HasOne<PriceAlert>().WithMany().HasForeignKey(e => e.AlertId).OnDelete(DeleteBehavior.Cascade);
         });
         modelBuilder.Entity<AlertOutboxMessage>(outbox =>
@@ -55,12 +57,14 @@ public sealed class AlertsDb(DbContextOptions<AlertsDb> options) : DbContext(opt
             outbox.Property(o => o.Id).ValueGeneratedNever();
             outbox.Property(o => o.Payload).HasColumnType("jsonb").Metadata.SetMaxLength(null);
             outbox.HasIndex(o => o.CreatedAt).HasFilter("published_at IS NULL");
+            outbox.HasIndex(o => o.PublishedAt).HasFilter("published_at IS NOT NULL");
         });
         modelBuilder.Entity<AlertInboxEntry>(inbox =>
         {
             inbox.ToTable("inbox");
             inbox.HasKey(i => new { i.Consumer, i.EventId });
             inbox.Property(i => i.Consumer).HasMaxLength(ConsumerLength);
+            inbox.HasIndex(i => i.ProcessedAt);
         });
     }
 }

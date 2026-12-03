@@ -41,7 +41,7 @@ internal sealed class OrderTermination(PaperDb db, TimeProvider time)
         var response = CancelResponse(order);
         if (OrderStatuses.IsOpen(order.Status))
         {
-            await TerminateAsync(order, balance, OrderStatuses.Canceled, OrderEvents.Canceled, now, cancellationToken);
+            await TerminateAsync(db, order, balance, OrderStatuses.Canceled, OrderEvents.Canceled, now, cancellationToken);
             response = CancelResponse(order);
         }
 
@@ -67,13 +67,21 @@ internal sealed class OrderTermination(PaperDb db, TimeProvider time)
             return false;
         }
 
-        await TerminateAsync(order, balance, OrderStatuses.Expired, OrderEvents.Expired, now, cancellationToken);
+        await TerminateAsync(db, order, balance, OrderStatuses.Expired, OrderEvents.Expired, now, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return true;
     }
 
-    private async Task TerminateAsync(PaperOrder order, CashBalance balance, string status, string eventType, DateTimeOffset now, CancellationToken cancellationToken)
+    /// <summary>Closes an open order and releases what it still holds; the caller has locked the balance and the order.</summary>
+    internal static async Task TerminateAsync(
+        PaperDb db,
+        PaperOrder order,
+        CashBalance balance,
+        string status,
+        string eventType,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
     {
         if (order.Side == OrderSides.Buy)
         {

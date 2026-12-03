@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using System.Net.Http.Headers;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -71,6 +72,20 @@ public sealed class BarCacheTests(ApiFixture api)
         using var response = await session.SendAsync(request, Ct);
 
         response.Content.Headers.ContentEncoding.ShouldContain("gzip");
+    }
+
+    [Theory]
+    [InlineData("99999999999999")]
+    [InlineData("-99999999999999")]
+    public async Task A_cursor_outside_the_representable_range_is_a_validation_error(string before)
+    {
+        var instrumentId = await InstrumentAsync(index: 2);
+        using var session = await api.CreateSignedInSessionAsync(Ct);
+
+        using var response = await session.GetAsync($"/api/bars?instrumentId={instrumentId}&interval=1m&before={before}", Ct);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await response.Content.ReadAsStringAsync(Ct)).ShouldContain("validation_failed");
     }
 
     private static void ShouldBeSettled(HttpResponseMessage response)

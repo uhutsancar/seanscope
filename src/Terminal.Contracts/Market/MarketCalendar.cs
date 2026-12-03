@@ -60,6 +60,9 @@ public sealed class MarketCalendar
     public DateTimeOffset SessionEnd(DateOnly sessionDate) =>
         AlwaysOpen ? AtLocal(sessionDate.AddDays(1), LocalTime.Midnight) : AtLocal(sessionDate, Close);
 
+    /// <summary>Local midnight that starts the date, in UTC: every instant whose SessionDate is that date lies in [DayStart(d), DayStart(d + 1)).</summary>
+    public DateTimeOffset DayStart(DateOnly date) => AtLocal(date, LocalTime.Midnight);
+
     // Always UTC: bucket starts are stored as timestamptz, which only accepts an offset of zero.
     private DateTimeOffset AtLocal(DateOnly date, LocalTime time) =>
         new LocalDate(date.Year, date.Month, date.Day).At(time).InZoneLeniently(Zone).ToDateTimeOffset().ToUniversalTime();

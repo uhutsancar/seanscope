@@ -1,3 +1,4 @@
+using Terminal.Contracts;
 using Terminal.Contracts.Market;
 using Terminal.Modules.PaperTrading.Data;
 using Terminal.Modules.PaperTrading.Messaging;
@@ -7,7 +8,8 @@ namespace Terminal.Modules.PaperTrading.Fills;
 
 /// <summary>
 /// The effects of one fill, applied to rows the caller has already locked (balance, order) plus the position this
-/// takes last: the fill row, order progress, cash, reserve, position, ledger lines and the outbox event.
+/// takes last: the fill row, order progress, cash, reserve, position, ledger lines and the outbox event. A buy whose
+/// reserve no longer covers the price is canceled instead, and nothing is filled.
 /// </summary>
 internal static class FillExecution
 {
@@ -68,6 +70,10 @@ internal static class FillExecution
     {
         if (Settlement.Buy(order.ReservedAmount, order.Remaining, quantity, price, order.CommissionRate) is not { } settled)
         {
+            // The price ran past what the reserve covers (a market buy beyond its 5 % buffer). Waiting would retry it on
+            // every quote until the session ends, so what is left is canceled and its reserve released instead.
+            order.RejectCode = ErrorCodes.PriceBeyondBuffer;
+            await OrderTermination.TerminateAsync(db, order, balance, OrderStatuses.Canceled, OrderEvents.Canceled, now, cancellationToken);
             return null;
         }
 
