@@ -48,6 +48,24 @@ describe('input and display', () => {
     expect(parseQuantity('1,5')).toBeNull();
   });
 
+  it('reads a correctly grouped number as thousands and refuses ambiguous input', () => {
+    expect(parseDecimal('1.000')).toBe(1000);
+    expect(parseDecimal('12.500')).toBe(12500);
+    expect(parseDecimal('1.234.567,25')).toBe(1234567.25);
+    expect(parseDecimal('1000,5')).toBe(1000.5);
+    expect(parseDecimal('1.5')).toBe(1.5);
+    expect(parseDecimal('0.125')).toBe(0.125);
+    expect(parseDecimal('1.2.3')).toBeNull();
+    expect(parseDecimal('1.00,5')).toBeNull();
+    expect(parseDecimal('1,000.50')).toBeNull();
+    expect(parseDecimal('1,2,3')).toBeNull();
+    expect(parseDecimal('12.50.0')).toBeNull();
+    expect(parseQuantity('1.5')).toBeNull();
+    expect(parseQuantity('1.2.3')).toBeNull();
+    expect(parseQuantity('12.500')).toBe(12500);
+    expect(parseQuantity('0012')).toBe(12);
+  });
+
   it('formats money tr-TR with ₺ and $', () => {
     expect(formatMoney(1000000, 'TRY')).toBe('₺1.000.000,00');
     expect(formatMoney(50000, 'USD')).toBe('$50.000,00');

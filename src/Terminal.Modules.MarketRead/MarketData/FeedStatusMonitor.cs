@@ -202,4 +202,7 @@ internal sealed class FeedStatusMonitor(
 internal static class ProviderReasonCodes
 {
     public const string BudgetExhausted = "budget_exhausted";
+
+    /// <summary>The user has spent their own share of provider requests for the last 24 hours.</summary>
+    public const string UserQuota = "user_quota";
 }

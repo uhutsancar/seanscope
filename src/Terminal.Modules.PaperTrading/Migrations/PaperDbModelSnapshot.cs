@@ -200,6 +200,23 @@ namespace Terminal.Modules.PaperTrading.Migrations
                     b.ToTable("inbox", "paper");
                 });
 
+            modelBuilder.Entity("Terminal.Modules.PaperTrading.Data.JobWatermark", b =>
+                {
+                    b.Property<string>("Name")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("name");
+
+                    b.Property<DateTimeOffset>("CheckedUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("checked_until");
+
+                    b.HasKey("Name")
+                        .HasName("pk_job_watermarks");
+
+                    b.ToTable("job_watermarks", "paper");
+                });
+
             modelBuilder.Entity("Terminal.Modules.PaperTrading.Data.LedgerEntry", b =>
                 {
                     b.Property<Guid>("Id")
@@ -241,6 +258,9 @@ namespace Terminal.Modules.PaperTrading.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_ledger_entries");
+
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("ix_ledger_entries_created_at");
 
                     b.HasIndex("OrderId")
                         .HasDatabaseName("ix_ledger_entries_order_id");
@@ -437,6 +457,9 @@ namespace Terminal.Modules.PaperTrading.Migrations
                     b.HasIndex("ExpiresAt")
                         .HasDatabaseName("ix_orders_expires_at")
                         .HasFilter("status IN ('open', 'partially_filled')");
+
+                    b.HasIndex("UpdatedAt")
+                        .HasDatabaseName("ix_orders_updated_at");
 
                     b.HasIndex("AccountId", "CreatedAt")
                         .HasDatabaseName("ix_orders_account_id_created_at");

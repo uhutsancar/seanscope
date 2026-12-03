@@ -10,6 +10,7 @@ using Terminal.Contracts.Identity;
 using Terminal.Contracts.Market;
 using Terminal.Hosting;
 using Terminal.Modules.Alerts.Data;
+using Terminal.Modules.Alerts.Engine;
 
 namespace Terminal.Modules.Alerts;
 
@@ -64,6 +65,7 @@ internal static class AlertEndpoints
         ClaimsPrincipal user,
         AlertsDb db,
         IInstrumentCatalog catalog,
+        ILatestQuoteSource quotes,
         IOptions<MarketModeOptions> mode,
         TimeProvider time,
         CancellationToken cancellationToken)
@@ -81,6 +83,8 @@ internal static class AlertEndpoints
 
         var userId = user.GetUserId();
         var now = time.GetUtcNow();
+        var feed = mode.Value.FeedFor(instrument.Market);
+        var side = await SideNowAsync(quotes, instrument.Id, feed, request.Threshold!.Value, cancellationToken);
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         // Serialises one user's creations so two concurrent requests cannot both pass the limit.
         await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({userId.ToString()}, 0))", cancellationToken);
@@ -92,14 +96,14 @@ internal static class AlertEndpoints
                 extensions: new Dictionary<string, object?>(StringComparer.Ordinal) { [CodeKey] = ErrorCodes.ValidationFailed });
         }
 
-        var alert = NewAlert(request, userId, instrument.Id, mode.Value.FeedFor(instrument.Market), now);
+        var alert = NewAlert(request, userId, instrument.Id, feed, side, now);
         db.Alerts.Add(alert);
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return TypedResults.Created($"/api/alerts/{alert.Id}", ToResponse(alert));
     }
 
-    private static PriceAlert NewAlert(CreateAlertRequest request, Guid userId, Guid instrumentId, string feed, DateTimeOffset now) => new()
+    private static PriceAlert NewAlert(CreateAlertRequest request, Guid userId, Guid instrumentId, string feed, string? side, DateTimeOffset now) => new()
     {
         Id = Guid.CreateVersion7(now),
         UserId = userId,
@@ -110,6 +114,7 @@ internal static class AlertEndpoints
         State = AlertStates.Armed,
         CooldownSeconds = request.CooldownSeconds ?? DefaultCooldownSeconds,
         Rearm = request.Rearm ?? RearmModes.Once,
+        LastSide = side,
         Version = 1,
         CreatedAt = now,
         UpdatedAt = now,
@@ -120,6 +125,7 @@ internal static class AlertEndpoints
         UpdateAlertRequest request,
         ClaimsPrincipal user,
         AlertsDb db,
+        ILatestQuoteSource quotes,
         TimeProvider time,
         CancellationToken cancellationToken)
     {
@@ -142,14 +148,26 @@ internal static class AlertEndpoints
         alert.CooldownSeconds = request.CooldownSeconds ?? alert.CooldownSeconds;
         alert.Rearm = request.Rearm ?? alert.Rearm;
         alert.State = request.State ?? alert.State;
-        // Any edit starts the alert over: the next price only records the side, so an old side never fires it.
-        alert.LastSide = null;
+        // Any edit starts the alert over from where the price is now, so a side recorded for the old threshold never
+        // fires it.
+        alert.LastSide = await SideNowAsync(quotes, alert.InstrumentId, alert.Feed, alert.Threshold, cancellationToken);
         alert.Version++;
         alert.UpdatedAt = time.GetUtcNow();
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return TypedResults.Ok(ToResponse(alert));
     }
+
+    /// <summary>
+    /// The side of the threshold the latest price is on, recorded as the alert is saved, so a crossing in the seconds
+    /// before the engine loads the alert still fires it. Null when no price is cached: the engine's first price then
+    /// only records the side.
+    /// </summary>
+    private static async Task<string?> SideNowAsync(ILatestQuoteSource quotes, Guid instrumentId, string feed, decimal threshold, CancellationToken cancellationToken) =>
+        await quotes.GetAsync(instrumentId, cancellationToken) is { } quote && quote.Feed == feed
+            && AlertEngine.PriceOf(quote.Bid, quote.Ask, last: null) is { } price
+            ? CrossingRules.SideOf(price, threshold)
+            : null;
 
     private static async Task<IResult> DeleteAsync(Guid id, ClaimsPrincipal user, AlertsDb db, CancellationToken cancellationToken)
     {

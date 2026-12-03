@@ -169,7 +169,11 @@ internal static class BarEndpoints
     private const int MaxLimit = 1000;
     private const string SettledCacheControl = "private, max-age=86400";
     private static readonly long MinCursor = DateTimeOffset.MinValue.ToUnixTimeSeconds();
-    private static readonly long MaxCursor = DateTimeOffset.MaxValue.ToUnixTimeSeconds();
+
+    // A cursor comes from nextBefore, a bar that already started. One far in the future would overflow the settled
+    // check (cursor + span + late window past year 9999) and answer 500; it would also be a latest page under a
+    // cache key of its own. A day of slack covers clock skew between the browser and the server.
+    private static readonly TimeSpan MaxCursorLead = TimeSpan.FromDays(1);
 
     public static void Map(IEndpointRouteBuilder endpoints) =>
         endpoints.MapGet("/api/bars", GetAsync).RequireAuthorization();
@@ -182,6 +186,7 @@ internal static class BarEndpoints
         InstrumentDirectory directory,
         MarketFeeds feeds,
         BarPageGate gate,
+        TimeProvider time,
         HttpContext context,
         CancellationToken cancellationToken)
     {
@@ -196,7 +201,7 @@ internal static class BarEndpoints
             return Invalid("interval", "interval 1m, 5m, 15m, 1h ya da 1d olmalı.");
         }
 
-        if (before is { } requested && (requested < MinCursor || requested > MaxCursor))
+        if (before is { } requested && (requested < MinCursor || requested > (time.GetUtcNow() + MaxCursorLead).ToUnixTimeSeconds()))
         {
             return Invalid("before", "before geçerli bir Unix zamanı (saniye) olmalı.");
         }

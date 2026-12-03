@@ -124,4 +124,26 @@ public sealed class AlertRulesTests
         candidates.ShouldBeEmpty();
         book.Count.ShouldBe(1);
     }
+
+    [Fact]
+    public void A_new_alert_with_a_side_is_checked_by_the_next_price_even_outside_the_moved_range()
+    {
+        // Created at 99 (below 100); the engine had already seen 101 before it loaded the alert, then 102 arrives.
+        var book = new AlertBook();
+        var instrument = Guid.NewGuid();
+        book.Reset([]);
+        book.Upsert(Alert(threshold: 500m) with { InstrumentId = instrument });
+        book.RecordPrice(instrument, 101m);
+        var created = Alert(threshold: 100m, lastSide: PriceSides.Below) with { InstrumentId = instrument };
+        book.Upsert(created);
+        var candidates = new List<AlertState>();
+
+        book.Candidates(instrument, 102m, candidates);
+        candidates.ShouldBe([created]);
+        CrossingRules.Evaluate(created, 102m, T0).Triggered.ShouldBeTrue();
+        book.RecordPrice(instrument, 102m);
+
+        book.Candidates(instrument, 103m, candidates);
+        candidates.ShouldBeEmpty("once checked, the alert waits in the sorted list for a price that crosses it");
+    }
 }

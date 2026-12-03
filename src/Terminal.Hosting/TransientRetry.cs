@@ -1,5 +1,6 @@
 using System.Net.Sockets;
 using Confluent.Kafka;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Npgsql;
 using StackExchange.Redis;
@@ -19,13 +20,48 @@ public static partial class TransientRetry
     {
         // RedisServerException is a RedisException: an "OOM command not allowed" refusal (maxmemory with noeviction)
         // counts as transient, so a consumer waits for memory without moving its offsets.
-        RedisException or RedisTimeoutException or KafkaException or NpgsqlException or SocketException or TimeoutException => true,
+        RedisException or RedisTimeoutException or KafkaException or SocketException or TimeoutException => true,
 
-        // EF Core's execution strategy reports a database timeout as InvalidOperationException ("likely due to a
-        // transient failure") around the NpgsqlException; unrecognised, it stopped the whole API under load.
+        // PostgreSQL says by SQLSTATE whether a statement may pass on a retry (a lost connection, a shutdown, a deadlock,
+        // a serialization failure). A unique, check or foreign-key violation or a numeric overflow fails the same way
+        // every time: retried, it held a consumer's partition forever and answered a request 503 that never succeeds.
+        // The driver's own failures (connecting, reading the stream, an exhausted pool) stay transient.
+        PostgresException postgres => postgres.IsTransient || IsRetryableState(postgres.SqlState),
+        NpgsqlException => true,
+
+        // EF Core wraps the driver: the execution strategy reports a database timeout as InvalidOperationException
+        // ("likely due to a transient failure"), SaveChanges reports any failure as DbUpdateException.
         InvalidOperationException { InnerException: { } inner } => IsTransient(inner),
+        DbUpdateException { InnerException: { } inner } => IsTransient(inner),
         _ => false,
     };
+
+    // Not transient to Npgsql, but passing in practice. A missing table, schema or column means the migrations have not
+    // run yet (a host started before them, a rolling deploy): a consumer must wait for them rather than dead-letter
+    // every message meanwhile. A cancelled statement (statement_timeout, pg_cancel_backend) may pass when run again;
+    // a cancellation of our own surfaces as OperationCanceledException instead.
+    private static bool IsRetryableState(string sqlState) => sqlState
+        is PostgresErrorCodes.UndefinedTable
+        or PostgresErrorCodes.InvalidSchemaName
+        or PostgresErrorCodes.UndefinedColumn
+        or PostgresErrorCodes.QueryCanceled;
+
+    /// <summary>
+    /// PostgreSQL refused the statement for a reason a retry cannot change (see <see cref="IsTransient"/>), possibly
+    /// wrapped by EF Core. A consumer dead-letters such a message instead of retrying it.
+    /// </summary>
+    public static bool IsPermanentDatabaseError(Exception exception)
+    {
+        for (Exception? current = exception; current is not null; current = current.InnerException)
+        {
+            if (current is NpgsqlException npgsql)
+            {
+                return !IsTransient(npgsql);
+            }
+        }
+
+        return false;
+    }
 
     public static async Task RunAsync(
         string name,

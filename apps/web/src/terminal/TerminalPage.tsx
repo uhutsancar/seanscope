@@ -13,36 +13,43 @@ import { useWorkspace, useWorkspaces, type WorkspaceSummary } from '../workspace
 import { TopBar } from './TopBar';
 import styles from './TerminalPage.module.css';
 
-const LAST_WORKSPACE_KEY = 'terminal.lastWorkspace';
+// One key per account: on a shared browser the next account neither reads nor overwrites the previous one's choice.
+const lastWorkspaceKey = (userId: string) => `terminal.lastWorkspace.${userId}`;
+const LEGACY_LAST_WORKSPACE_KEY = 'terminal.lastWorkspace';
 
-function lastWorkspace(): string | null {
+function lastWorkspace(userId: string): string | null {
   try {
-    return window.localStorage.getItem(LAST_WORKSPACE_KEY);
+    return window.localStorage.getItem(lastWorkspaceKey(userId));
   } catch {
     return null;
   }
 }
 
-function rememberWorkspace(id: string): void {
+function rememberWorkspace(userId: string, id: string): void {
   try {
-    window.localStorage.setItem(LAST_WORKSPACE_KEY, id);
+    window.localStorage.setItem(lastWorkspaceKey(userId), id);
+    window.localStorage.removeItem(LEGACY_LAST_WORKSPACE_KEY);
   } catch {
     // Only a convenience for /dashboard without an id; nothing breaks without it.
   }
 }
 
 /** The URL names the workspace; a missing or foreign id falls back to the last one used, then the first. */
-function pickWorkspace(list: WorkspaceSummary[] | undefined, requested: string | null): string | null {
+function pickWorkspace(
+  list: WorkspaceSummary[] | undefined,
+  requested: string | null,
+  userId: string,
+): string | null {
   if (!list || list.length === 0) return null;
   const ids = new Set(list.map((workspace) => workspace.id));
   if (requested && ids.has(requested)) return requested;
-  const last = lastWorkspace();
+  const last = lastWorkspace(userId);
   return last && ids.has(last) ? last : (list[0]?.id ?? null);
 }
 
 export function TerminalPage({ me, workspaceId }: { me: Me; workspaceId: string | null }) {
   const workspaces = useWorkspaces();
-  const activeId = pickWorkspace(workspaces.data, workspaceId);
+  const activeId = pickWorkspace(workspaces.data, workspaceId, me.id);
   const workspace = useWorkspace(activeId !== null && activeId === workspaceId ? activeId : null);
   useMarketConnection();
   useAccountChannel();
@@ -51,9 +58,9 @@ export function TerminalPage({ me, workspaceId }: { me: Me; workspaceId: string 
 
   useEffect(() => {
     if (activeId === null) return;
-    rememberWorkspace(activeId);
+    rememberWorkspace(me.id, activeId);
     if (activeId !== workspaceId) navigate(paths.dashboard(activeId), { replace: true });
-  }, [activeId, workspaceId]);
+  }, [activeId, workspaceId, me.id]);
 
   const failed = workspaces.isError || workspace.isError;
   return (

@@ -25,6 +25,7 @@ public sealed class PaperDb(DbContextOptions<PaperDb> options) : DbContext(optio
     internal DbSet<IdempotencyRequest> IdempotencyRequests => Set<IdempotencyRequest>();
     internal DbSet<OutboxMessage> Outbox => Set<OutboxMessage>();
     internal DbSet<InboxEntry> Inbox => Set<InboxEntry>();
+    internal DbSet<JobWatermark> JobWatermarks => Set<JobWatermark>();
 
     internal static void ConfigureNpgsql(NpgsqlDbContextOptionsBuilder npgsql) =>
         npgsql.MigrationsHistoryTable(MigrationsHistoryTable, Schema);
@@ -58,6 +59,11 @@ public sealed class PaperDb(DbContextOptions<PaperDb> options) : DbContext(optio
             inbox.Property(i => i.Consumer).HasMaxLength(HashLength);
             // Retention deletes by processed_at every minute; without this every run would scan the table.
             inbox.HasIndex(i => i.ProcessedAt);
+        });
+        modelBuilder.Entity<JobWatermark>(watermark =>
+        {
+            watermark.ToTable("job_watermarks");
+            watermark.HasKey(w => w.Name);
         });
     }
 
@@ -101,6 +107,8 @@ public sealed class PaperDb(DbContextOptions<PaperDb> options) : DbContext(optio
         order.HasIndex(o => new { o.AccountId, o.CreatedAt });
         order.HasIndex(o => new { o.InstrumentId, o.Status }).HasFilter(OrderStatuses.OpenPredicate);
         order.HasIndex(o => o.ExpiresAt).HasFilter(OrderStatuses.OpenPredicate);
+        // Reconciliation finds the accounts that changed since its last run by these two timestamps.
+        order.HasIndex(o => o.UpdatedAt);
     }
 
     private static void ConfigureFill(EntityTypeBuilder<Fill> fill)
@@ -120,6 +128,7 @@ public sealed class PaperDb(DbContextOptions<PaperDb> options) : DbContext(optio
         ledger.Property(l => l.Currency).HasMaxLength(CurrencyLength);
         ledger.HasIndex(l => new { l.AccountId, l.Currency });
         ledger.HasIndex(l => l.OrderId);
+        ledger.HasIndex(l => l.CreatedAt);
     }
 
     private static void ConfigureIdempotency(EntityTypeBuilder<IdempotencyRequest> request)

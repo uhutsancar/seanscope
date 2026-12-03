@@ -42,4 +42,34 @@ public sealed class ReconciliationTests(ApiFixture api)
         (await kit.BalanceAsync(account, "TRY")).Balance.ShouldBe(1_000_000m - 1000.40m + 1, "reconciliation must not repair anything");
         (await kit.ReconcileAsync(account)).Count.ShouldBe(3);
     }
+
+    [Fact]
+    public async Task A_scheduled_pass_checks_only_accounts_changed_since_the_last_one_and_is_skipped_inside_the_gap()
+    {
+        using var active = await kit.CreateUserAsync(Ct);
+        using var quiet = await kit.CreateUserAsync(Ct);
+        var sahol = await kit.InstrumentAsync("BIST:SAHOL", Ct);
+        await PaperKit.PlaceAcceptedAsync(active, PaperKit.Limit(sahol, "buy", 1, 90m), Ct);
+        foreach (var account in new[] { active.AccountId, quiet.AccountId })
+        {
+            await kit.ReadAsync(db => db.CashBalances.Where(b => b.AccountId == account && b.Currency == "TRY")
+                .ExecuteUpdateAsync(b => b.SetProperty(x => x.Balance, x => x.Balance + 1), Ct));
+        }
+
+        // The quiet account's whole history is long past, as if it had not traded for years.
+        var past = new DateTimeOffset(2001, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        await kit.ReadAsync(db => db.Ledger.Where(l => l.AccountId == quiet.AccountId).ExecuteUpdateAsync(l => l.SetProperty(x => x.CreatedAt, past), Ct));
+        var gap = TimeSpan.FromHours(1);
+        var now = DateTimeOffset.UtcNow;
+
+        // The first pass a database ever runs checks every account; a later one only what changed. Either way the active one.
+        (await kit.RunScheduledReconciliationAsync(now, TimeSpan.Zero)).ShouldNotBeNull()
+            .ShouldContain(m => m.AccountId == active.AccountId && m.Check == Reconciler.BalanceCheck);
+        (await kit.RunScheduledReconciliationAsync(now.AddMinutes(1), gap)).ShouldBeNull("another pass ran less than the gap ago");
+
+        var next = (await kit.RunScheduledReconciliationAsync(now + gap, gap)).ShouldNotBeNull();
+        next.ShouldContain(m => m.AccountId == active.AccountId);
+        next.ShouldNotContain(m => m.AccountId == quiet.AccountId, "an account without activity since the last pass is not read again");
+        (await kit.ReconcileAsync(quiet.AccountId)).ShouldHaveSingleItem().Check.ShouldBe(Reconciler.BalanceCheck);
+    }
 }

@@ -15,8 +15,8 @@ public sealed class PermanentMessageException(string reason) : Exception(reason)
 /// <summary>
 /// Shared by the Kafka consumers: a transient failure is retried in place up to five times with
 /// exponential backoff and jitter while the offset stays put; if it still fails, the exception reaches
-/// TransientRetry, which rebuilds the consumer from the committed offset. A permanent failure goes to dlq.v1 with
-/// its origin and the offset moves on.
+/// TransientRetry, which rebuilds the consumer from the committed offset. A permanent failure (an unreadable
+/// message, or a statement PostgreSQL refuses for good) goes to dlq.v1 with its origin and the offset moves on.
 /// </summary>
 public sealed partial class ConsumerPolicy : IDisposable
 {
@@ -55,7 +55,8 @@ public sealed partial class ConsumerPolicy : IDisposable
         deadLetterReport = new DeadLetterReport(time);
     }
 
-    public static bool IsPermanent(Exception exception) => exception is PermanentMessageException or JsonException;
+    public static bool IsPermanent(Exception exception) =>
+        exception is PermanentMessageException or JsonException || TransientRetry.IsPermanentDatabaseError(exception);
 
     public async Task HandleAsync(
         IConsumer<string, byte[]> consumer,

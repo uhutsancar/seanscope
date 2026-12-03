@@ -103,7 +103,9 @@ internal sealed class BarBuilderService(
 
         if (processed > 0 && await gate.ShouldCommitAsync(cancellationToken))
         {
-            consumer.Commit();
+            // A commit refused by a rebalance must not rebuild the consumer: that drops every instrument's state,
+            // replays the backlog and makes this member rejoin, which rebalances the group again.
+            consumer.CommitThroughRebalance(logger);
         }
     }
 

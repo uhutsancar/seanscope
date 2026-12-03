@@ -20,9 +20,10 @@ internal sealed record BackfillTarget(string Symbol, AdapterInstrument Instrumen
 internal sealed record BackfillOutcome(string Status, int Pages, int Bars, string? Detail);
 
 /// <summary>
-/// Loads missing 1m or 1d history for several symbols in one multi-symbol request, one budget right per
-/// page, at most MaxPagesPerBackfill pages. Only ranges not in market.bar_coverage are asked for, and only what was
-/// really loaded is recorded there, so the same range is never requested twice.
+/// Loads missing 1m or 1d history for several symbols, one budget right per page, at most MaxPagesPerBackfill pages
+/// over the whole run. Only the gaps market.bar_coverage leaves open are asked for, each symbol for its own: symbols
+/// sharing a gap share a request, and gaps are joined only where one request costs fewer pages than two (see
+/// BackfillRanges.Plan). Only what was really loaded is recorded as covered, so a range is never requested twice.
 /// </summary>
 internal sealed partial class AlpacaBackfill(
     AlpacaBarsClient client,
@@ -52,9 +53,7 @@ internal sealed partial class AlpacaBackfill(
         }
 
         var known = await catalog.ProviderSymbolsAsync(ProviderNames.Alpaca, cancellationToken);
-        var targets = new List<BackfillTarget>();
-        DateTimeOffset? from = null;
-        DateTimeOffset? to = null;
+        var needs = new List<(string Symbol, IReadOnlyList<(DateTimeOffset From, DateTimeOffset To)> Gaps)>();
         foreach (var symbol in request.Symbols.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal))
         {
             if (!known.TryGetValue(symbol, out var instrument))
@@ -63,57 +62,75 @@ internal sealed partial class AlpacaBackfill(
             }
 
             var covered = await coverage.RangesAsync(instrument.InstrumentId, request.Interval, request.From, request.To, cancellationToken);
-            if (BackfillRanges.UncoveredHull(covered, request.From, request.To) is { } missing)
+            if (BackfillRanges.Uncovered(covered, request.From, request.To) is { Count: > 0 } gaps)
             {
-                targets.Add(new BackfillTarget(symbol, instrument));
-                from = from is null || missing.From < from ? missing.From : from;
-                to = to is null || missing.To > to ? missing.To : to;
+                needs.Add((symbol, gaps));
             }
         }
 
-        return targets.Count == 0
-            ? new BackfillOutcome(BackfillStatuses.Skipped, 0, 0, "already covered")
-            : await FetchAsync(targets, request.Interval, from!.Value, to!.Value, cancellationToken);
+        if (needs.Count == 0)
+        {
+            return new BackfillOutcome(BackfillStatuses.Skipped, 0, 0, "already covered");
+        }
+
+        var parts = BackfillRanges.Plan(request.Interval, needs);
+        return await FetchAsync(parts, known, request.Interval, cancellationToken);
     }
 
-    private async Task<BackfillOutcome> FetchAsync(List<BackfillTarget> targets, string interval, DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken)
+    private async Task<BackfillOutcome> FetchAsync(
+        IReadOnlyList<BackfillPart> parts,
+        IReadOnlyDictionary<string, AdapterInstrument> known,
+        string interval,
+        CancellationToken cancellationToken)
     {
-        var progress = new BackfillProgress(targets);
-        string? token = null;
+        var pages = 0;
+        var bars = 0;
         string? stopped = null;
-        do
+        foreach (var part in parts)
         {
-            if (progress.Pages == options.Value.MaxPagesPerBackfill)
+            var progress = new BackfillProgress(part.Symbols.Select(symbol => new BackfillTarget(symbol, known[symbol])).ToList());
+            string? token = null;
+            do
             {
-                stopped = $"page limit {options.Value.MaxPagesPerBackfill} reached";
+                if (pages == options.Value.MaxPagesPerBackfill)
+                {
+                    stopped = $"page limit {options.Value.MaxPagesPerBackfill} reached";
+                    break;
+                }
+
+                AlpacaBarsPage page;
+                try
+                {
+                    page = await client.GetPageAsync(part.Symbols, interval, part.From, part.To, token, cancellationToken);
+                }
+                catch (Exception exception) when (exception is ProviderBudgetExhaustedException or ProviderBudgetUnavailableException
+                    or AlpacaHttpException or TimeoutRejectedException or HttpRequestException or JsonException)
+                {
+                    stopped = exception is ProviderBudgetExhaustedException ? ProviderReasons.BudgetExhausted : exception.GetType().Name;
+                    break;
+                }
+
+                pages++;
+                await StoreAsync(page, interval, progress, cancellationToken);
+                token = page.NextPageToken;
+            }
+            while (token is not null);
+
+            // A part the run stopped in is recorded as far as it got; the parts after it were not asked for at all.
+            await RecordCoverageAsync(progress, interval, part.From, part.To, complete: stopped is null, cancellationToken);
+            bars += progress.Bars;
+            if (stopped is not null)
+            {
                 break;
             }
-
-            AlpacaBarsPage page;
-            try
-            {
-                page = await client.GetPageAsync(targets.ConvertAll(t => t.Symbol), interval, from, to, token, cancellationToken);
-            }
-            catch (Exception exception) when (exception is ProviderBudgetExhaustedException or ProviderBudgetUnavailableException
-                or AlpacaHttpException or TimeoutRejectedException or HttpRequestException or JsonException)
-            {
-                stopped = exception is ProviderBudgetExhaustedException ? ProviderReasons.BudgetExhausted : exception.GetType().Name;
-                break;
-            }
-
-            progress.Pages++;
-            await StoreAsync(page, interval, progress, cancellationToken);
-            token = page.NextPageToken;
         }
-        while (token is not null);
 
-        await RecordCoverageAsync(progress, interval, from, to, complete: stopped is null, cancellationToken);
         if (stopped is null)
         {
-            return new BackfillOutcome(BackfillStatuses.Completed, progress.Pages, progress.Bars, null);
+            return new BackfillOutcome(BackfillStatuses.Completed, pages, bars, null);
         }
 
-        return new BackfillOutcome(progress.Bars > 0 ? BackfillStatuses.Partial : BackfillStatuses.Failed, progress.Pages, progress.Bars, stopped);
+        return new BackfillOutcome(bars > 0 ? BackfillStatuses.Partial : BackfillStatuses.Failed, pages, bars, stopped);
     }
 
     private async Task StoreAsync(AlpacaBarsPage page, string interval, BackfillProgress progress, CancellationToken cancellationToken)
@@ -183,7 +200,6 @@ internal sealed class BackfillProgress(List<BackfillTarget> targets)
     private readonly Dictionary<string, DateTimeOffset> lastTimes = new(StringComparer.Ordinal);
 
     public IReadOnlyList<BackfillTarget> Targets => targets;
-    public int Pages { get; set; }
     public int Bars { get; private set; }
     public string? Current { get; private set; }
 

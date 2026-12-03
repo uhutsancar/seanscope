@@ -17,9 +17,12 @@ public sealed class AlertEngineOptions
 }
 
 /// <summary>
-/// Consumer group alerts-engine on market.quotes.v1 (keyed by instrument, so one instrument's quotes arrive in order
-/// at one engine). The book is reloaded from PostgreSQL whenever partitions are assigned and topped up with changed
-/// alerts every few seconds. Offsets are committed only after a batch's transactions have committed.
+/// Consumer group alerts-engine on market.quotes.v1 and market.snapshots.v1 (both keyed by instrument, so one
+/// instrument's prices arrive in order at one engine). Snapshots are the only prices of a market served by
+/// apinoktam: paper orders never fill on them, but an alert only asks whether a price crossed a line, which a
+/// snapshot answers as well as a quote. The book is reloaded from PostgreSQL whenever partitions are assigned and
+/// topped up with changed alerts every few seconds. Offsets are committed only after a batch's transactions have
+/// committed.
 /// </summary>
 internal sealed partial class AlertEngine(
     IOptions<KafkaOptions> kafka,
@@ -60,7 +63,7 @@ internal sealed partial class AlertEngine(
             .SetPartitionsAssignedHandler((_, _) => reloadPending = true)
             .Build();
         using var policy = new ConsumerPolicy(AlertTrigger.Consumer, kafka.Value, time, logger);
-        consumer.Subscribe(MarketTopics.Quotes);
+        consumer.Subscribe([MarketTopics.Quotes, MarketTopics.Snapshots]);
         try
         {
             while (!stoppingToken.IsCancellationRequested)
@@ -114,15 +117,14 @@ internal sealed partial class AlertEngine(
 
     private async Task HandleAsync(ConsumeResult<string, byte[]> result, CancellationToken cancellationToken)
     {
-        var quote = JsonSerializer.Deserialize(result.Message.Value, MarketJsonContext.Default.MarketEvent)
-            ?? throw new PermanentMessageException("empty quote");
-        var price = PriceOf(quote) ?? throw new PermanentMessageException("quote without a price");
+        var quote = ReadPrice(result);
+        var price = quote.Price ?? throw new PermanentMessageException("quote without a price");
         book.Candidates(quote.InstrumentId, price, candidates);
         foreach (var alert in candidates)
         {
-            if (alert.Feed == quote.Feed && CrossingRules.Evaluate(alert, price, quote.ExchangeTime).Changes(alert))
+            if (alert.Feed == quote.Feed && CrossingRules.Evaluate(alert, price, quote.At).Changes(alert))
             {
-                var stored = await trigger.ApplyAsync(alert.Id, quote.EventId, price, quote.ExchangeTime, cancellationToken);
+                var stored = await trigger.ApplyAsync(alert.Id, quote.EventId, price, quote.At, cancellationToken);
                 if (stored is null)
                 {
                     book.Remove(alert.Id);
@@ -137,14 +139,34 @@ internal sealed partial class AlertEngine(
         book.RecordPrice(quote.InstrumentId, price);
     }
 
-    /// <summary>Alerts watch the mid price; a one-sided quote uses its only side.</summary>
-    public static decimal? PriceOf(MarketEvent quote) => (quote.Bid, quote.Ask) switch
+    private static WatchedPrice ReadPrice(ConsumeResult<string, byte[]> result)
     {
-        ({ } bid, { } ask) => (bid + ask) / 2,
-        ({ } bid, null) => bid,
-        (null, { } ask) => ask,
-        _ => quote.Price,
+        if (result.Topic == MarketTopics.Snapshots)
+        {
+            var snapshot = JsonSerializer.Deserialize(result.Message.Value, MarketJsonContext.Default.SnapshotEvent)
+                ?? throw new PermanentMessageException("empty snapshot");
+            return new WatchedPrice(snapshot.EventId, snapshot.InstrumentId, snapshot.Feed,
+                PriceOf(snapshot.Bid, snapshot.Ask, snapshot.Price), snapshot.ExchangeTime ?? snapshot.ReceivedAt);
+        }
+
+        var quote = JsonSerializer.Deserialize(result.Message.Value, MarketJsonContext.Default.MarketEvent)
+            ?? throw new PermanentMessageException("empty quote");
+        return new WatchedPrice(quote.EventId, quote.InstrumentId, quote.Feed, PriceOf(quote), quote.ExchangeTime);
+    }
+
+    /// <summary>Alerts watch the mid price; a one-sided quote uses its only side.</summary>
+    public static decimal? PriceOf(MarketEvent quote) => PriceOf(quote.Bid, quote.Ask, quote.Price);
+
+    /// <summary>The price an alert compares with its threshold; the API records a new alert's side by the same rule.</summary>
+    public static decimal? PriceOf(decimal? bid, decimal? ask, decimal? last) => (bid, ask) switch
+    {
+        ({ } b, { } a) => (b + a) / 2,
+        ({ } b, null) => b,
+        (null, { } a) => a,
+        _ => last,
     };
+
+    private readonly record struct WatchedPrice(Guid EventId, Guid InstrumentId, string Feed, decimal? Price, DateTimeOffset At);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "alerts engine loaded {Count} active alert(s)")]
     private static partial void LogLoaded(ILogger logger, int count);

@@ -77,7 +77,9 @@ public sealed class BarCacheTests(ApiFixture api)
     [Theory]
     [InlineData("99999999999999")]
     [InlineData("-99999999999999")]
-    public async Task A_cursor_outside_the_representable_range_is_a_validation_error(string before)
+    [InlineData("253402300799")] // 9999-12-31: representable, but the settled check would overflow past it
+    [InlineData("4102444800")] // 2100-01-01: no bar can have started yet
+    public async Task A_cursor_outside_the_representable_range_or_in_the_future_is_a_validation_error(string before)
     {
         var instrumentId = await InstrumentAsync(index: 2);
         using var session = await api.CreateSignedInSessionAsync(Ct);

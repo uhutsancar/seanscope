@@ -22,6 +22,55 @@ public sealed class ProviderRulesTests
     }
 
     [Fact]
+    public void Uncovered_lists_every_open_gap_and_skips_a_covered_stretch_in_the_middle()
+    {
+        var to = T0.AddHours(10);
+        BackfillRanges.Uncovered([(T0.AddHours(3), T0.AddHours(4)), (T0.AddHours(3), T0.AddHours(5))], T0, to)
+            .ShouldBe([(T0, T0.AddHours(3)), (T0.AddHours(5), to)]);
+        BackfillRanges.Uncovered([(T0.AddDays(-1), to.AddDays(1))], T0, to).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void A_backfill_asks_each_symbol_only_for_its_own_gaps_when_that_saves_pages()
+    {
+        // Thirty symbols over five days are far above one page; ten of them miss only the last day.
+        var to = T0.AddDays(5);
+        var lastDay = (to.AddDays(-1), to);
+        var missing = Enumerable.Range(0, 20).Select(i => ($"F{i:00}", (IReadOnlyList<(DateTimeOffset, DateTimeOffset)>)[(T0, to)]));
+        var recent = Enumerable.Range(0, 10).Select(i => ($"R{i:00}", (IReadOnlyList<(DateTimeOffset, DateTimeOffset)>)[lastDay]));
+
+        var plan = BackfillRanges.Plan(BarIntervals.OneMinute, missing.Concat(recent));
+
+        plan.Count.ShouldBe(2);
+        plan[0].ShouldSatisfyAllConditions(
+            part => (part.From, part.To).ShouldBe((T0, to)),
+            part => part.Symbols.ShouldAllBe(symbol => symbol.StartsWith('F')));
+        plan[1].ShouldSatisfyAllConditions(
+            part => (part.From, part.To).ShouldBe(lastDay),
+            part => part.Symbols.ShouldAllBe(symbol => symbol.StartsWith('R')));
+    }
+
+    [Fact]
+    public void A_small_backfill_stays_one_request_when_two_would_cost_more_pages()
+    {
+        var to = T0.AddDays(5);
+        IReadOnlyList<(DateTimeOffset, DateTimeOffset)> all = [(T0, to)];
+        IReadOnlyList<(DateTimeOffset, DateTimeOffset)> edges = [(T0, T0.AddHours(1)), (to.AddHours(-1), to)];
+
+        var plan = BackfillRanges.Plan(BarIntervals.OneMinute, [("MSFT", edges), ("AAPL", all)]);
+
+        plan.ShouldHaveSingleItem().ShouldBe(new BackfillPart(T0, to, ["AAPL", "MSFT"]), new PartComparer());
+    }
+
+    private sealed class PartComparer : IEqualityComparer<BackfillPart>
+    {
+        public bool Equals(BackfillPart? x, BackfillPart? y) =>
+            x is not null && y is not null && x.From == y.From && x.To == y.To && x.Symbols.SequenceEqual(y.Symbols);
+
+        public int GetHashCode(BackfillPart obj) => HashCode.Combine(obj.From, obj.To);
+    }
+
+    [Fact]
     public void Minute_history_covers_five_weekdays_and_daily_history_two_years()
     {
         var us = MarketCalendar.For(Markets.Us, alwaysOpen: false);

@@ -33,6 +33,12 @@ internal sealed partial class AlpacaStreamSession(
     private static readonly TimeSpan DemandRetention = TimeSpan.FromHours(1);
     private static readonly TimeSpan LiveSetTtl = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan SymbolReloadInterval = TimeSpan.FromMinutes(1);
+
+    // A half-open TCP connection (a NAT that dropped it, a server that vanished) never closes on its own, so a receive
+    // could wait forever while this worker keeps the leader lock and live US data silently stops. A ping that gets no
+    // pong in time aborts the socket and the session reconnects.
+    private static readonly TimeSpan KeepAliveInterval = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan KeepAliveTimeout = TimeSpan.FromSeconds(15);
     private static readonly MarketCalendar Us = MarketCalendar.For(Markets.Us, alwaysOpen: false);
 
     private readonly ClientWebSocket socket = new();
@@ -47,6 +53,8 @@ internal sealed partial class AlpacaStreamSession(
         using (var invoker = new HttpMessageInvoker(handlers.CreateHandler(ProviderClients.AlpacaStream), disposeHandler: false))
         {
             metrics.CountStreamConnect(ProviderNames.Alpaca, "attempt");
+            socket.Options.KeepAliveInterval = KeepAliveInterval;
+            socket.Options.KeepAliveTimeout = KeepAliveTimeout;
             await socket.ConnectAsync(ProviderClients.AlpacaStreamUri, invoker, cancellationToken);
         }
 
@@ -235,9 +243,15 @@ internal sealed partial class AlpacaStreamSession(
         var open = Us.IsOpen(now);
         var transaction = database.CreateTransaction();
         _ = transaction.KeyDeleteAsync(liveKey);
-        if (subscribed.Count > 0)
+        // A symbol taken out of the catalogue since it was subscribed has no instrument any more; it is left out here
+        // and unsubscribed by the next plan instead of failing the session.
+        var live = subscribed
+            .Select(symbol => symbols.TryGetValue(symbol, out var instrument) ? (RedisValue)instrument.InstrumentId.ToString() : RedisValue.Null)
+            .Where(value => !value.IsNull)
+            .ToArray();
+        if (live.Length > 0)
         {
-            _ = transaction.SetAddAsync(liveKey, subscribed.Select(symbol => (RedisValue)symbols[symbol].InstrumentId.ToString()).ToArray());
+            _ = transaction.SetAddAsync(liveKey, live);
             _ = transaction.KeyExpireAsync(liveKey, LiveSetTtl);
         }
 

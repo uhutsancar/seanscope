@@ -27,6 +27,7 @@ namespace Terminal.IntegrationTests;
 public sealed class AlertsTests(ApiFixture api)
 {
     private const string IsolatedFeed = "test-alerts";
+    private const string SnapshotFeed = "test-alerts-snapshot";
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan Poll = TimeSpan.FromMilliseconds(100);
     private static readonly DateTimeOffset T0 = new(2026, 11, 30, 10, 0, 0, TimeSpan.Zero);
@@ -159,6 +160,44 @@ public sealed class AlertsTests(ApiFixture api)
     }
 
     [Fact]
+    public async Task A_snapshot_crossing_the_threshold_fires_the_alert_like_a_quote()
+    {
+        // A market served by apinoktam has no quotes, only snapshots; an alert on it must still fire.
+        var instrument = Guid.NewGuid();
+        var alertId = await InsertAlertAsync(RearmModes.Once, cooldown: 0, lastSide: null, instrumentId: instrument, feed: SnapshotFeed);
+        using var producer = new ProducerBuilder<string, byte[]>(new ProducerConfig { BootstrapServers = api.Messaging.KafkaBootstrapServers }).Build();
+        await WaitAsync(async () =>
+        {
+            await ProduceSnapshotAsync(producer, instrument, 99m);
+            return await ReadAsync(db => db.Alerts.AnyAsync(a => a.Id == alertId && a.LastSide == PriceSides.Below, Ct));
+        });
+
+        // Repeated in case a rebalance moved the partition meanwhile; a once alert fires a single time however often.
+        await WaitAsync(async () =>
+        {
+            await ProduceSnapshotAsync(producer, instrument, 101m);
+            return await EventCountAsync(alertId) == 1;
+        });
+        (await ReadAsync(db => db.Alerts.SingleAsync(a => a.Id == alertId, Ct))).State.ShouldBe(AlertStates.Triggered);
+        (await EventCountAsync(alertId)).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task An_alert_records_the_side_of_the_latest_price_when_it_is_created_or_edited()
+    {
+        using var owner = await api.CreateSignedInSessionAsync(Ct);
+        var instrument = await InstrumentIdAsync("BIST:ASELS");
+        await new PaperKit(api).WriteCachedQuoteAsync(instrument, DateTimeOffset.UtcNow, bid: 49.9m, ask: 50m);
+
+        // Far from any price the tests cache, so a quote written by another test in between cannot change the side.
+        var created = await CreateAsync(owner, instrument, 1_000_000m);
+        created.LastSide.ShouldBe(PriceSides.Below, "a crossing before the engine loads the alert must still fire it");
+
+        using var edited = await owner.PutAsync($"/api/alerts/{created.Id}", new { threshold = 0.0001m }, ifMatch: null, Ct);
+        (await edited.Content.ReadFromJsonAsync<AlertResponse>(Ct))!.LastSide.ShouldBe(PriceSides.Above);
+    }
+
+    [Fact]
     public async Task Retention_deletes_published_outbox_inbox_and_trigger_rows_older_than_seven_days_only()
     {
         var alertId = await InsertAlertAsync(RearmModes.Once, cooldown: 0, lastSide: null);
@@ -200,7 +239,7 @@ public sealed class AlertsTests(ApiFixture api)
         return (await response.Content.ReadFromJsonAsync<AlertResponse>(Ct))!;
     }
 
-    private async Task<Guid> InsertAlertAsync(string rearm, int cooldown, string? lastSide, Guid? userId = null, Guid? instrumentId = null)
+    private async Task<Guid> InsertAlertAsync(string rearm, int cooldown, string? lastSide, Guid? userId = null, Guid? instrumentId = null, string feed = IsolatedFeed)
     {
         var id = Guid.CreateVersion7();
         var now = DateTimeOffset.UtcNow;
@@ -211,7 +250,7 @@ public sealed class AlertsTests(ApiFixture api)
                 Id = id,
                 UserId = userId ?? Guid.NewGuid(),
                 InstrumentId = instrumentId ?? Guid.NewGuid(),
-                Feed = IsolatedFeed,
+                Feed = feed,
                 Condition = AlertConditions.CrossesAbove,
                 Threshold = 100m,
                 State = AlertStates.Armed,
@@ -245,6 +284,28 @@ public sealed class AlertsTests(ApiFixture api)
         {
             Key = instrumentId.ToString(),
             Value = JsonSerializer.SerializeToUtf8Bytes(quote, MarketJsonContext.Default.MarketEvent),
+        }, Ct);
+    }
+
+    private static Task<DeliveryResult<string, byte[]>> ProduceSnapshotAsync(IProducer<string, byte[]> producer, Guid instrumentId, decimal last)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var snapshot = new SnapshotEvent
+        {
+            EventId = Guid.CreateVersion7(now),
+            InstrumentId = instrumentId,
+            Source = "test",
+            Feed = SnapshotFeed,
+            ExchangeTime = now,
+            ReceivedAt = now,
+            ProviderSequence = now.ToUnixTimeMilliseconds(),
+            Price = last,
+            CorrelationId = Guid.CreateVersion7(now),
+        };
+        return producer.ProduceAsync(MarketTopics.Snapshots, new Message<string, byte[]>
+        {
+            Key = instrumentId.ToString(),
+            Value = JsonSerializer.SerializeToUtf8Bytes(snapshot, MarketJsonContext.Default.SnapshotEvent),
         }, Ct);
     }
 

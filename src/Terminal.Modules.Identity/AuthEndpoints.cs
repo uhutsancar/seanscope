@@ -17,11 +17,7 @@ internal static class AuthEndpoints
         var auth = endpoints.MapGroup("/api/auth");
         auth.MapPost("/register", RegisterAsync).RequireRateLimiting(IdentityModule.AuthRateLimitPolicy);
         auth.MapPost("/login", LoginAsync).RequireRateLimiting(IdentityModule.AuthRateLimitPolicy);
-        auth.MapPost("/logout", async (HttpContext context) =>
-        {
-            await context.SignOutAsync(IdentityConstants.ApplicationScheme);
-            return TypedResults.NoContent();
-        }).RequireAuthorization();
+        auth.MapPost("/logout", LogoutAsync).RequireAuthorization();
         endpoints.MapGet("/api/me", GetMe).RequireAuthorization();
     }
 
@@ -90,6 +86,22 @@ internal static class AuthEndpoints
         await signIn.SignInAsync(user, isPersistent: false);
         var isAdmin = (await users.GetClaimsAsync(user)).Any(claim => claim.Type == ClaimTypes.Role && claim.Value == Roles.Admin);
         return TypedResults.Ok(new MeResponse(user.Id, user.Email!, isAdmin));
+    }
+
+    /// <summary>
+    /// Signing out renews the security stamp, which ends every session of the account rather than only this browser's
+    /// cookie: a copied cookie is refused at its next stamp check (at most a minute, see IdentityModule) and open hub
+    /// connections are closed by HubSessionValidator, instead of both staying valid for the cookie's sliding 8 hours.
+    /// </summary>
+    private static async Task<NoContent> LogoutAsync(HttpContext context, UserManager<TerminalUser> users)
+    {
+        if (await users.GetUserAsync(context.User) is { } user)
+        {
+            await users.UpdateSecurityStampAsync(user);
+        }
+
+        await context.SignOutAsync(IdentityConstants.ApplicationScheme);
+        return TypedResults.NoContent();
     }
 
     private static Ok<MeResponse> GetMe(ClaimsPrincipal principal, UserManager<TerminalUser> users) =>

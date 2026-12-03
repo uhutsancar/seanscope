@@ -19,19 +19,40 @@ export function formatMoney(value: number, currency: string): string {
 const quantityFormat = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 });
 export const formatQuantity = (value: number | string) => quantityFormat.format(Number(value));
 
-/** Accepts what a Turkish keyboard types ("249,90", "1.000,50") as well as "249.90". */
+// Thousands written the Turkish way: 1.000, 12.500, 1.234.567. Only a correctly grouped number counts as one.
+const GROUPED = /^[1-9]\d{0,2}(\.\d{3})+$/;
+const PLAIN = /^\d+$/;
+
+/**
+ * Accepts what a Turkish keyboard types ("249,90", "1.000,50", "1.000") as well as "249.90". With a comma, dots may
+ * only group thousands; without one, a correctly grouped "1.000" or "12.500" is a thousand and twelve and a half
+ * thousand, as a Turkish reader means it, and any other single dot is the decimal point ("249.90", "1.5").
+ * Anything else ("1.2.3", "1.00,5", "1,000.50") is refused rather than guessed: a misread limit price fills at once.
+ */
 export function parseDecimal(text: string): number | null {
   const trimmed = text.trim();
-  const normalised = trimmed.includes(',') ? trimmed.replaceAll('.', '').replace(',', '.') : trimmed;
-  if (!/^\d+(\.\d+)?$/.test(normalised)) return null;
+  let normalised: string;
+  if (trimmed.includes(',')) {
+    const [whole = '', fraction = '', ...rest] = trimmed.split(',');
+    if (rest.length > 0 || !/^\d+$/.test(fraction) || !(PLAIN.test(whole) || GROUPED.test(whole)))
+      return null;
+    normalised = `${whole.replaceAll('.', '')}.${fraction}`;
+  } else if (GROUPED.test(trimmed)) {
+    normalised = trimmed.replaceAll('.', '');
+  } else if (/^\d+(\.\d+)?$/.test(trimmed)) {
+    normalised = trimmed;
+  } else {
+    return null;
+  }
   const value = Number(normalised);
   return value > 0 ? value : null;
 }
 
+/** Whole shares: "1500" or a correctly grouped "1.500". "1.5" and "1,5" are refused, never read as 15. */
 export function parseQuantity(text: string): number | null {
-  const trimmed = text.trim().replaceAll('.', '');
-  if (!/^\d+$/.test(trimmed)) return null;
-  const value = Number(trimmed);
+  const trimmed = text.trim();
+  if (!PLAIN.test(trimmed) && !GROUPED.test(trimmed)) return null;
+  const value = Number(trimmed.replaceAll('.', ''));
   return value > 0 ? value : null;
 }
 

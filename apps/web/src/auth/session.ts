@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { ApiError, apiRequest, resetCsrfToken } from '../api/client';
 import { navigate, paths } from '../app/router';
@@ -29,6 +29,16 @@ export function useMe() {
   return useQuery({ queryKey: meQueryKey, queryFn: fetchMe, staleTime: Infinity, retry: false });
 }
 
+/**
+ * Everything cached belongs to whoever was signed in: workspaces and watchlists never go stale on their own
+ * (staleTime: Infinity) and outlive an unmounted page for five minutes, so without this the next account in the
+ * same tab would first see the previous one's workspace names and symbols.
+ */
+function startSession(queryClient: QueryClient, me: Me | null): void {
+  queryClient.clear();
+  queryClient.setQueryData(meQueryKey, me);
+}
+
 export function useSignIn(mode: AuthMode) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -36,7 +46,7 @@ export function useSignIn(mode: AuthMode) {
       apiRequest(SIGN_IN_PATHS[mode], meSchema, { method: 'POST', body: credentials }),
     onSuccess: (me) => {
       resetCsrfToken();
-      queryClient.setQueryData(meQueryKey, me);
+      startSession(queryClient, me);
     },
   });
 }
@@ -49,7 +59,7 @@ export function useLogout() {
       resetCsrfToken();
       // Leave the dashboard first, so the signed-out state is not read as "send me to log in, then back here".
       navigate(paths.login, { replace: true });
-      queryClient.setQueryData(meQueryKey, null);
+      startSession(queryClient, null);
     },
   });
 }

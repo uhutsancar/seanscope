@@ -128,4 +128,10 @@ internal sealed class PaperKit(ApiFixture api)
     }
 
     public async Task ShouldReconcileAsync(params Guid[] accountIds) => (await ReconcileAsync(accountIds)).ShouldBeEmpty();
+
+    public async Task<IReadOnlyList<Mismatch>?> RunScheduledReconciliationAsync(DateTimeOffset now, TimeSpan minGap)
+    {
+        await using var scope = Services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<Reconciler>().RunScheduledAsync(now, minGap, CancellationToken.None);
+    }
 }

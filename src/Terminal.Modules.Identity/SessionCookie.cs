@@ -26,6 +26,14 @@ internal static class SessionCookie
             context.HttpContext, StatusCodes.Status403Forbidden, ErrorCodes.ForbiddenResource, "Bu kaynağa erişim yetkin yok.");
     }
 
+    /// <summary>A scheme that only ever deletes its cookie, kept to the same cookie rules as the session.</summary>
+    public static void ConfigureUnused(CookieAuthenticationOptions options)
+    {
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+        options.Cookie.SameSite = SameSiteMode.Lax;
+    }
+
     private static Task WriteProblemAsync(HttpContext context, int status, string code, string title)
     {
         context.Response.StatusCode = status;

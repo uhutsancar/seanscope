@@ -120,6 +120,13 @@ internal sealed class InboxEntry
     public DateTimeOffset ProcessedAt { get; init; }
 }
 
+/// <summary>How far a periodic job has got, shared by every instance that may run it.</summary>
+internal sealed class JobWatermark
+{
+    public required string Name { get; init; }
+    public DateTimeOffset CheckedUntil { get; set; }
+}
+
 internal static class LedgerExtensions
 {
     public static void AddEntry(this DbSet<LedgerEntry> ledger, PaperOrder order, decimal amount, string kind, Guid? fillId, DateTimeOffset now) =>

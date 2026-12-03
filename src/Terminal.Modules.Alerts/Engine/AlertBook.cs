@@ -4,8 +4,11 @@ namespace Terminal.Modules.Alerts.Engine;
 
 /// <summary>
 /// Performance: the engine's in-memory alerts, per instrument and sorted by threshold. A quote only
-/// looks at the alerts whose threshold lies between the previous price and this one, plus alerts that have not seen
-/// a price yet. Not thread-safe: only the engine's consume loop touches it.
+/// looks at the alerts whose threshold lies between the previous price and this one, plus fresh alerts: those
+/// loaded or changed since the instrument's last price, which the next price checks whatever its range. An alert
+/// created with a side (the API records it from the latest quote) may otherwise sit outside the range of the first
+/// prices the engine sees, and a crossing between its creation and its loading would never be looked at.
+/// Not thread-safe: only the engine's consume loop touches it.
 /// </summary>
 internal sealed class AlertBook
 {
@@ -40,16 +43,7 @@ internal sealed class AlertBook
             instruments[alert.InstrumentId] = bucket;
         }
 
-        if (alert.LastSide is null)
-        {
-            bucket.Unseen.Add(alert);
-        }
-        else
-        {
-            var index = bucket.Sorted.BinarySearch(alert, ByThreshold);
-            bucket.Sorted.Insert(index < 0 ? ~index : index, alert);
-        }
-
+        bucket.Fresh.Add(alert);
         instrumentByAlert[alert.Id] = alert.InstrumentId;
     }
 
@@ -58,7 +52,7 @@ internal sealed class AlertBook
         if (instrumentByAlert.Remove(alertId, out var instrumentId) && instruments.TryGetValue(instrumentId, out var bucket))
         {
             bucket.Sorted.RemoveAll(a => a.Id == alertId);
-            bucket.Unseen.RemoveAll(a => a.Id == alertId);
+            bucket.Fresh.RemoveAll(a => a.Id == alertId);
         }
     }
 
@@ -74,7 +68,7 @@ internal sealed class AlertBook
             return;
         }
 
-        into.AddRange(bucket.Unseen);
+        into.AddRange(bucket.Fresh);
         if (bucket.LastPrice is not { } previous)
         {
             // First price after a (re)load: the price may have moved anywhere meanwhile.
@@ -86,12 +80,25 @@ internal sealed class AlertBook
         }
     }
 
+    /// <summary>
+    /// Every fresh alert has now been checked against this price: those that know their side join the sorted list,
+    /// so from here on only a price crossing their threshold looks at them. An alert without a side stays fresh.
+    /// </summary>
     public void RecordPrice(Guid instrumentId, decimal price)
     {
-        if (instruments.TryGetValue(instrumentId, out var bucket))
+        if (!instruments.TryGetValue(instrumentId, out var bucket))
         {
-            bucket.LastPrice = price;
+            return;
         }
+
+        bucket.LastPrice = price;
+        foreach (var alert in bucket.Fresh.Where(a => a.LastSide is not null))
+        {
+            var index = bucket.Sorted.BinarySearch(alert, ByThreshold);
+            bucket.Sorted.Insert(index < 0 ? ~index : index, alert);
+        }
+
+        bucket.Fresh.RemoveAll(a => a.LastSide is not null);
     }
 
     // The side changes for a threshold t exactly when low < t <= high (a price at the threshold counts as above).
@@ -121,7 +128,7 @@ internal sealed class AlertBook
     private sealed class InstrumentAlerts
     {
         public List<AlertState> Sorted { get; } = [];
-        public List<AlertState> Unseen { get; } = [];
+        public List<AlertState> Fresh { get; } = [];
         public decimal? LastPrice { get; set; }
     }
 }

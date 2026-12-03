@@ -28,6 +28,11 @@ builder.Services.AddApiRateLimiting();
 builder.Services.AddCsrfProtection();
 builder.Services.AddBarCompression();
 builder.Services.AddIdentityModule();
+if (roles.HasFlag(ApiRoles.Live))
+{
+    builder.Services.AddHubSessionChecks();
+}
+
 builder.Services.AddMarketReadModule(roles);
 builder.Services.AddWorkspaceModule();
 builder.Services.AddPaperTradingModule(roles);

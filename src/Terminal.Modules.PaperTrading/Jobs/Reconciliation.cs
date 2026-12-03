@@ -21,7 +21,64 @@ internal sealed partial class Reconciler(PaperDb db, PaperMetrics metrics, ILogg
     public const string ReservedCheck = "reserved";
     public const string PositionCheck = "position";
     public const string ReservedQuantityCheck = "reserved_quantity";
+    public const string WatermarkName = "reconciliation";
+    private const string LockName = "paper.reconciliation";
     private const int RelatedLimit = 20;
+
+    // A write stamped before the previous pass ended may still have been committing while that pass read: this much
+    // of the previous window is read again. It also absorbs clock skew between instances.
+    private static readonly TimeSpan Overlap = TimeSpan.FromMinutes(5);
+
+    /// <summary>
+    /// One scheduled pass, by whichever instance gets there first. The ledger, fills and orders are never purged, so
+    /// checking every account each time grows with all history; a pass checks only the accounts with an order change
+    /// or a ledger entry since the last one (every cash and position change writes one of the two), and every account
+    /// only the very first time. A transaction-scoped advisory lock keeps it to one instance at a time, and the shared
+    /// watermark makes the other instances skip a pass that ran less than <paramref name="minGap"/> ago.
+    /// Returns null when this instance skipped.
+    /// </summary>
+    public async Task<IReadOnlyList<Mismatch>?> RunScheduledAsync(DateTimeOffset now, TimeSpan minGap, CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var locked = await db.Database
+            .SqlQuery<bool>($"SELECT pg_try_advisory_xact_lock(hashtextextended({LockName}, 0)) AS \"Value\"")
+            .SingleAsync(cancellationToken);
+        if (!locked)
+        {
+            return null;
+        }
+
+        var watermark = await db.JobWatermarks.SingleOrDefaultAsync(w => w.Name == WatermarkName, cancellationToken);
+        if (watermark is not null && now - watermark.CheckedUntil < minGap)
+        {
+            return null;
+        }
+
+        IReadOnlyList<Mismatch> found;
+        if (watermark is null)
+        {
+            found = await RunAsync([], cancellationToken);
+            db.JobWatermarks.Add(new JobWatermark { Name = WatermarkName, CheckedUntil = now });
+        }
+        else
+        {
+            var changed = await ChangedAccountsAsync(watermark.CheckedUntil - Overlap, cancellationToken);
+            found = changed.Length == 0 ? [] : await RunAsync(changed, cancellationToken);
+            watermark.CheckedUntil = now;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        LogPass(logger, found.Count);
+        return found;
+    }
+
+    private async Task<Guid[]> ChangedAccountsAsync(DateTimeOffset since, CancellationToken cancellationToken) =>
+        [.. await db.Database.SqlQuery<Guid>($"""
+            SELECT account_id AS "Value" FROM paper.orders WHERE updated_at >= {since}
+            UNION
+            SELECT account_id FROM paper.ledger_entries WHERE created_at >= {since}
+            """).ToListAsync(cancellationToken)];
 
     /// <summary>An empty list checks every account.</summary>
     public async Task<IReadOnlyList<Mismatch>> RunAsync(Guid[] accountIds, CancellationToken cancellationToken)
@@ -60,7 +117,8 @@ internal sealed partial class Reconciler(PaperDb db, PaperMetrics metrics, ILogg
         SELECT b.account_id AS account_id, b.currency AS subject, COALESCE(l.total, 0) AS expected, b.balance AS actual
         FROM paper.cash_balances b
         LEFT JOIN (SELECT account_id, currency, SUM(amount) AS total FROM paper.ledger_entries
-                   WHERE kind IN ('trade', 'commission', 'initial_deposit') GROUP BY account_id, currency) l
+                   WHERE kind IN ('trade', 'commission', 'initial_deposit') AND (cardinality({ids}) = 0 OR account_id = ANY({ids}))
+                   GROUP BY account_id, currency) l
           ON l.account_id = b.account_id AND l.currency = b.currency
         WHERE b.balance <> COALESCE(l.total, 0) AND (cardinality({ids}) = 0 OR b.account_id = ANY({ids}))
         """).ToListAsync(cancellationToken);
@@ -69,7 +127,8 @@ internal sealed partial class Reconciler(PaperDb db, PaperMetrics metrics, ILogg
         SELECT b.account_id AS account_id, b.currency AS subject, COALESCE(o.total, 0) AS expected, b.reserved AS actual
         FROM paper.cash_balances b
         LEFT JOIN (SELECT account_id, currency, SUM(reserved_amount) AS total FROM paper.orders
-                   WHERE status IN ('open', 'partially_filled') GROUP BY account_id, currency) o
+                   WHERE status IN ('open', 'partially_filled') AND (cardinality({ids}) = 0 OR account_id = ANY({ids}))
+                   GROUP BY account_id, currency) o
           ON o.account_id = b.account_id AND o.currency = b.currency
         WHERE b.reserved <> COALESCE(o.total, 0) AND (cardinality({ids}) = 0 OR b.account_id = ANY({ids}))
         """).ToListAsync(cancellationToken);
@@ -78,7 +137,8 @@ internal sealed partial class Reconciler(PaperDb db, PaperMetrics metrics, ILogg
         SELECT p.account_id AS account_id, p.instrument_id::text AS subject, COALESCE(f.net, 0) AS expected, p.quantity AS actual
         FROM paper.positions p
         LEFT JOIN (SELECT account_id, instrument_id, SUM(CASE WHEN side = 'buy' THEN quantity ELSE -quantity END) AS net
-                   FROM paper.fills GROUP BY account_id, instrument_id) f
+                   FROM paper.fills WHERE cardinality({ids}) = 0 OR account_id = ANY({ids})
+                   GROUP BY account_id, instrument_id) f
           ON f.account_id = p.account_id AND f.instrument_id = p.instrument_id
         WHERE p.quantity <> COALESCE(f.net, 0) AND (cardinality({ids}) = 0 OR p.account_id = ANY({ids}))
         """).ToListAsync(cancellationToken);
@@ -88,7 +148,8 @@ internal sealed partial class Reconciler(PaperDb db, PaperMetrics metrics, ILogg
                p.reserved_quantity AS actual
         FROM paper.positions p
         LEFT JOIN (SELECT account_id, instrument_id, SUM(quantity - filled_quantity) AS remaining FROM paper.orders
-                   WHERE side = 'sell' AND status IN ('open', 'partially_filled') GROUP BY account_id, instrument_id) o
+                   WHERE side = 'sell' AND status IN ('open', 'partially_filled') AND (cardinality({ids}) = 0 OR account_id = ANY({ids}))
+                   GROUP BY account_id, instrument_id) o
           ON o.account_id = p.account_id AND o.instrument_id = p.instrument_id
         WHERE p.reserved_quantity <> COALESCE(o.remaining, 0) AND (cardinality({ids}) = 0 OR p.account_id = ANY({ids}))
         """).ToListAsync(cancellationToken);
@@ -119,13 +180,18 @@ internal sealed partial class Reconciler(PaperDb db, PaperMetrics metrics, ILogg
             .OrderByDescending(o => o.Id).Take(RelatedLimit).Select(o => o.Id)
             .ToListAsync(cancellationToken);
 
+    [LoggerMessage(Level = LogLevel.Information, Message = "reconciliation pass finished with {Count} mismatch(es)")]
+    private static partial void LogPass(ILogger logger, int count);
+
     [LoggerMessage(Level = LogLevel.Error, Message = "reconciliation mismatch ({Check}) account {AccountId} {Subject}: expected {Expected}, actual {Actual}; related ids {RelatedIds}")]
     private static partial void LogMismatch(ILogger logger, string check, Guid accountId, string subject, decimal expected, decimal actual, string relatedIds);
 }
 
+/// <summary>Every background instance ticks hourly; the first one due runs the pass, the others skip it.</summary>
 internal sealed class ReconciliationJob(IServiceScopeFactory scopes, TimeProvider time, ILogger<ReconciliationJob> logger) : BackgroundService
 {
     private static readonly TimeSpan Interval = TimeSpan.FromHours(1);
+    private static readonly TimeSpan MinGap = Interval / 2;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -139,7 +205,7 @@ internal sealed class ReconciliationJob(IServiceScopeFactory scopes, TimeProvide
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {
             await using var scope = scopes.CreateAsyncScope();
-            await scope.ServiceProvider.GetRequiredService<Reconciler>().RunAsync([], stoppingToken);
+            await scope.ServiceProvider.GetRequiredService<Reconciler>().RunScheduledAsync(time.GetUtcNow(), MinGap, stoppingToken);
         }
     }
 }

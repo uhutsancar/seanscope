@@ -40,17 +40,24 @@ export function BackfillButton({ instrumentId, interval }: BackfillButtonProps) 
   );
 }
 
+function blockedReason(reason: string | null): string {
+  switch (reason) {
+    case 'budget_exhausted':
+      return 'Bütçe tükendi.';
+    case 'user_quota':
+      return 'Son 24 saatteki geçmiş yükleme hakkını kullandın; biraz sonra tekrar dene.';
+    default:
+      return 'Gerçek ABD verisi bu modda kapalı.';
+  }
+}
+
 function BackfillDialog({ instrumentId, interval, onClose }: BackfillButtonProps & { onClose: () => void }) {
   const estimate = useBackfillEstimate(instrumentId, interval, true);
   const request = useRequestBackfill();
   const data = estimate.data;
   const covered = data?.estimatedRequests === 0;
   const blocked = data?.available === false;
-  const why = blocked
-    ? data.reason === 'budget_exhausted'
-      ? 'Bütçe tükendi.'
-      : 'Gerçek ABD verisi bu modda kapalı.'
-    : null;
+  const why = blocked ? blockedReason(data.reason) : null;
   const failed = request.error instanceof ApiError ? request.error.message : null;
 
   return (

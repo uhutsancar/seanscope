@@ -33,13 +33,22 @@ public sealed record BackfillEstimate(
 
 /// <summary>
 /// Provider refresh and backfill triggers. Admins refresh BIST or backfill any symbols; a signed-in user may only ask for the
-/// missing history of one US instrument and one interval (the chart's button), rate limited. Every trigger is a
-/// command to the worker; nothing here reaches a provider, and none of it can change a budget limit.
+/// missing history of one US instrument and one interval (the chart's button), rate limited and capped at a share of
+/// the budget per day. Every trigger is a command to the worker; nothing here reaches a provider, and none of it can
+/// change a budget limit.
 /// </summary>
 internal static class ProviderCommandEndpoints
 {
     public const string RateLimitPolicy = "provider-actions";
+
+    /// <summary>
+    /// Provider requests one user's backfills may spend in 24 hours. The budget is shared and never refills, so without
+    /// a share of their own one account pressing the button on every chart could spend it for everyone.
+    /// </summary>
+    public const int UserRequestsPerDay = 20;
+
     private const int MaxAdminSymbols = 30;
+    private static readonly TimeSpan UserQuotaWindow = TimeSpan.FromDays(1);
     private static readonly MarketCalendar Us = MarketCalendar.For(Markets.Us, alwaysOpen: false);
 
     public static void Map(IEndpointRouteBuilder endpoints)
@@ -100,6 +109,7 @@ internal static class ProviderCommandEndpoints
     private static async Task<IResult> EstimateAsync(
         Guid? instrumentId,
         string? interval,
+        ClaimsPrincipal user,
         MarketReadDb db,
         IOptions<MarketModeOptions> mode,
         TimeProvider time,
@@ -110,7 +120,7 @@ internal static class ProviderCommandEndpoints
             return Invalid("instrumentId ve geçerli bir periyot gerekli.");
         }
 
-        var plan = await PlanAsync(db, mode.Value, id, interval!, time, cancellationToken);
+        var plan = await PlanAsync(db, mode.Value, user.GetUserId(), id, interval!, time, cancellationToken);
         return plan is null ? Invalid("Bilinmeyen ABD enstrümanı.") : TypedResults.Ok(plan.Estimate);
     }
 
@@ -128,7 +138,7 @@ internal static class ProviderCommandEndpoints
             return Invalid("Geçerli bir periyot gerekli.");
         }
 
-        var plan = await PlanAsync(db, mode.Value, body.InstrumentId, body.Interval!, time, cancellationToken);
+        var plan = await PlanAsync(db, mode.Value, user.GetUserId(), body.InstrumentId, body.Interval!, time, cancellationToken);
         if (plan is null)
         {
             return Invalid("Bilinmeyen ABD enstrümanı.");
@@ -136,7 +146,12 @@ internal static class ProviderCommandEndpoints
 
         if (!plan.Estimate.Available)
         {
-            return plan.Estimate.Reason == ProviderReasonCodes.BudgetExhausted ? BudgetExhausted() : Unavailable(plan.Estimate.Reason ?? "");
+            return plan.Estimate.Reason switch
+            {
+                ProviderReasonCodes.BudgetExhausted => BudgetExhausted(),
+                ProviderReasonCodes.UserQuota => UserQuotaSpent(),
+                var reason => Unavailable(reason ?? ""),
+            };
         }
 
         if (plan.Estimate.MissingFrom is not { } from || plan.Estimate.MissingTo is not { } to)
@@ -151,7 +166,14 @@ internal static class ProviderCommandEndpoints
     private sealed record BackfillPlan(string Symbol, BackfillEstimate Estimate);
 
     /// <summary>The default range for the interval, minus what market.bar_coverage already holds.</summary>
-    private static async Task<BackfillPlan?> PlanAsync(MarketReadDb db, MarketModeOptions mode, Guid instrumentId, string interval, TimeProvider time, CancellationToken cancellationToken)
+    private static async Task<BackfillPlan?> PlanAsync(
+        MarketReadDb db,
+        MarketModeOptions mode,
+        Guid userId,
+        Guid instrumentId,
+        string interval,
+        TimeProvider time,
+        CancellationToken cancellationToken)
     {
         var symbol = await db.ProviderSymbols.AsNoTracking()
             .Where(s => s.InstrumentId == instrumentId && s.Provider == ProviderNames.Alpaca)
@@ -170,7 +192,11 @@ internal static class ProviderCommandEndpoints
             .ToListAsync(cancellationToken);
         var missing = BackfillRanges.UncoveredHull(covered.Select(c => (c.CoveredFrom, c.CoveredTo)), from, to);
         var (budget, lastRun) = await BudgetAndLastRunAsync(db, mode.BudgetScope, symbol, source, cancellationToken);
-        string? reason = !mode.Uses(ProviderNames.Alpaca) ? "not_live" : budget is not > 0 ? ProviderReasonCodes.BudgetExhausted : null;
+        var spentToday = await UserRequestsSinceAsync(db, userId, time.GetUtcNow() - UserQuotaWindow, cancellationToken);
+        string? reason = !mode.Uses(ProviderNames.Alpaca) ? "not_live"
+            : budget is not > 0 ? ProviderReasonCodes.BudgetExhausted
+            : missing is not null && spentToday >= UserRequestsPerDay ? ProviderReasonCodes.UserQuota
+            : null;
         return new BackfillPlan(symbol, new BackfillEstimate(
             reason is null,
             reason,
@@ -185,6 +211,12 @@ internal static class ProviderCommandEndpoints
     }
 
     private sealed record LastRun(string Status, DateTimeOffset? FinishedAt);
+
+    // Runs are recorded when the worker finishes them; the per-minute rate limit bounds what is still in flight.
+    private static Task<int> UserRequestsSinceAsync(MarketReadDb db, Guid userId, DateTimeOffset since, CancellationToken cancellationToken) =>
+        db.BackfillRuns.AsNoTracking()
+            .Where(r => r.Provider == ProviderNames.Alpaca && r.RequestedBy == userId && r.StartedAt >= since)
+            .SumAsync(r => r.Pages, cancellationToken);
 
     private static async Task<(int? Remaining, LastRun? LastRun)> BudgetAndLastRunAsync(
         MarketReadDb db,
@@ -241,6 +273,11 @@ internal static class ProviderCommandEndpoints
         statusCode: StatusCodes.Status422UnprocessableEntity,
         title: "Bütçe tükendi: bu sağlayıcıya yeni istek gönderilmez.",
         extensions: new Dictionary<string, object?>(StringComparer.Ordinal) { ["code"] = ErrorCodes.ProviderBudgetExhausted });
+
+    private static ProblemHttpResult UserQuotaSpent() => TypedResults.Problem(
+        statusCode: StatusCodes.Status429TooManyRequests,
+        title: $"Son 24 saatte en çok {UserRequestsPerDay} sağlayıcı isteği kullanılabilir; biraz sonra tekrar dene.",
+        extensions: new Dictionary<string, object?>(StringComparer.Ordinal) { ["code"] = ErrorCodes.RateLimited });
 
     private static ProblemHttpResult Unavailable(string title) => TypedResults.Problem(
         statusCode: StatusCodes.Status503ServiceUnavailable,
